@@ -1,0 +1,295 @@
+import { useEffect, useState } from 'react';
+import type { Hotel } from './types';
+import { useNuiEvent } from './utils/useNuiEvent';
+import { fetchNui } from './utils/fetchNui';
+import { isEnvBrowser } from './utils/misc';
+import { Sidebar } from './components/Sidebar';
+import { HotelDetail } from './components/HotelDetail';
+import { CreateHotelModal } from './components/CreateHotelModal';
+import { CreateRoomModal } from './components/CreateRoomModal';
+import { RoomEditModal } from './components/RoomEditModal';
+import { ConfirmModal } from './components/ConfirmModal';
+import { PromptModal } from './components/PromptModal';
+import { RentScreen } from './components/RentScreen';
+
+const MOCK_HOTELS: Hotel[] = [
+  {
+    id: 1,
+    name: 'Opium Nights Hotel',
+    description: 'A motel of the middle class for short vacations or people on the go.',
+    image: 'https://gamesmods.net/uploads/posts/2020-08/1596258866_44a9fa-pgta5910046022.jpg',
+    blip: { sprite: 475, color: 13, scale: 0.9, label: 'Opium Nights' },
+    ped: { hash: 0x3293B9CE, x: -719.91, y: -2262.83, z: 13.46, heading: 184.25 },
+    retail_price: 60000,
+    interior_type: 'ipl',
+    entrance: { x: -719.91, y: -2262.83, z: 13.46, heading: 0 },
+    exit: { x: 0, y: 0, z: 0, heading: 0 },
+    rooms: [
+      { id: 1, label: 'Floor 1 / Room 1', floor_number: 1, room_number: 1, price: 10000, unlock_price: 10000, range: 12,
+        entry: { x: -694.65, y: -2260.1, z: 30.4, heading: 0 },
+        interior: { x: -694.78, y: -2261.28, z: 30.4, heading: 178.8 },
+        storage:  { x: -697.11, y: -2262.51, z: 30.4 },
+        clothing: { x: -697.57, y: -2268.24, z: 30.4 },
+        minibar:  { x: -690.41, y: -2265.76, z: 30.4 },
+        safe:     { x: -695.05, y: -2267.98, z: 30.4 } },
+      { id: 2, label: 'Floor 1 / Room 2', floor_number: 1, room_number: 2, price: 10000, unlock_price: 10000, range: 12,
+        entry: { x: -693.99, y: -2258.32, z: 30.4, heading: 0 } },
+    ],
+    elevators: [
+      {
+        id: 1, name: 'Main Elevator',
+        stops: [
+          { id: 1, label: 'Lobby',   sort_order: 0,  coords: { x: -719.91, y: -2262.83, z: 13.46, heading: 0 } },
+          { id: 2, label: 'Floor 1', sort_order: 10, coords: { x: -694.65, y: -2260.10, z: 30.40, heading: 0 } },
+          { id: 3, label: 'Floor 2', sort_order: 20, coords: { x: -694.65, y: -2260.10, z: 39.00, heading: 0 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 2, name: 'V Hotel',
+    blip: { sprite: 475, color: 5, scale: 0.9, label: 'V Hotel' },
+    retail_price: 80000, interior_type: 'mlo',
+    entrance: { x: -1356.62, y: -1070.59, z: 7.23, heading: 0 },
+    exit:     { x: -1356.62, y: -1070.59, z: 7.23, heading: 0 },
+    rooms: [], elevators: [],
+  },
+];
+
+export default function App() {
+  const [open, setOpen] = useState(isEnvBrowser());
+  const [hotels, setHotels] = useState<Hotel[]>(isEnvBrowser() ? MOCK_HOTELS : []);
+  const [selectedId, setSelectedId] = useState<number | null>(isEnvBrowser() ? 1 : null);
+  const [editingRoomId, setEditingRoomId] = useState<number | null>(null);
+  const [showCreateHotel, setShowCreateHotel] = useState(false);
+  const [showCreateRoom, setShowCreateRoom] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string; message: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void;
+  } | null>(null);
+
+  const [promptState, setPromptState] = useState<{
+    title: string; label?: string; defaultValue?: string; placeholder?: string;
+    confirmLabel?: string; onConfirm: (value: string) => void;
+  } | null>(null);
+
+  // Player rent screen (separate from admin panel)
+  const [rentState, setRentState] = useState<{
+    hotel: Hotel;
+    occupancy: Record<number, boolean>;
+    rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
+  } | null>(null);
+
+  useNuiEvent<{ hotels: Hotel[] }>('open', (data) => {
+    setHotels(data?.hotels ?? []);
+    setOpen(true);
+  });
+  useNuiEvent<{ hotels: Hotel[] }>('sync', (data) => {
+    setHotels(data?.hotels ?? []);
+  });
+  useNuiEvent<void>('close', () => setOpen(false));
+
+  useNuiEvent<{ hotel: Hotel; occupancy: Record<number, boolean>; rental: any }>('openRent', (data) => {
+    if (!data?.hotel) return;
+    setRentState({ hotel: data.hotel, occupancy: data.occupancy ?? {}, rental: data.rental ?? null });
+  });
+  useNuiEvent<{ hotel: Hotel; occupancy: Record<number, boolean> }>('syncRent', (data) => {
+    setRentState((prev) => prev ? { ...prev, hotel: data.hotel, occupancy: data.occupancy ?? {} } : null);
+  });
+  useNuiEvent<{ occupancy: Record<number, boolean> }>('syncRentOccupancy', (data) => {
+    setRentState((prev) => prev ? { ...prev, occupancy: data.occupancy ?? {} } : null);
+  });
+  useNuiEvent<{ rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null }>('syncRentRental', (data) => {
+    setRentState((prev) => prev ? { ...prev, rental: data.rental ?? null } : null);
+  });
+  useNuiEvent<void>('closeRent', () => setRentState(null));
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') void close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const close = async () => {
+    setOpen(false);
+    await fetchNui('close');
+  };
+
+  const selected = hotels.find((h) => h.id === selectedId) ?? null;
+  const editingRoom = selected?.rooms.find((r) => r.id === editingRoomId) ?? null;
+
+  const askConfirm = (
+    title: string, message: string, onConfirm: () => void,
+    opts?: { confirmLabel?: string; danger?: boolean },
+  ) => setConfirmState({ title, message, onConfirm, ...opts });
+
+  const askPrompt = (
+    title: string, onConfirm: (value: string) => void,
+    opts?: { label?: string; defaultValue?: string; placeholder?: string; confirmLabel?: string },
+  ) => setPromptState({ title, onConfirm, ...opts });
+
+  // Rent screen renders independently of the admin panel
+  const rentScreen = rentState ? (
+    <RentScreen
+      hotel={rentState.hotel}
+      occupancy={rentState.occupancy}
+      rental={rentState.rental}
+      onClose={async () => {
+        setRentState(null);
+        await fetchNui('rentClose');
+      }}
+      onAskConfirm={askConfirm}
+    />
+  ) : null;
+
+  // Global confirm + prompt modals — must render whether the admin panel
+  // is open or only the rent screen is, otherwise dialogs from the rent UI
+  // would set state but never mount.
+  const globalDialogs = (
+    <>
+      {confirmState && (
+        <ConfirmModal
+          title={confirmState.title}
+          message={confirmState.message}
+          confirmLabel={confirmState.confirmLabel}
+          danger={confirmState.danger}
+          onCancel={() => setConfirmState(null)}
+          onConfirm={async () => {
+            const fn = confirmState.onConfirm;
+            setConfirmState(null);
+            await fn();
+          }}
+        />
+      )}
+      {promptState && (
+        <PromptModal
+          title={promptState.title}
+          label={promptState.label}
+          defaultValue={promptState.defaultValue}
+          placeholder={promptState.placeholder}
+          confirmLabel={promptState.confirmLabel}
+          onCancel={() => setPromptState(null)}
+          onConfirm={async (v) => {
+            const fn = promptState.onConfirm;
+            setPromptState(null);
+            await fn(v);
+          }}
+        />
+      )}
+    </>
+  );
+
+  if (!open) return (<>{rentScreen}{globalDialogs}</>);
+
+  return (
+    <div className="absolute inset-0 flex items-center justify-center animate-fade-in">
+      {/* Layered backdrop — opaque, no backdrop-filter (CEF doesn't render it) */}
+      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" onClick={close} />
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 900px 700px at 50% 28%, rgba(255,255,255,0.06), transparent 65%),' +
+            'radial-gradient(ellipse 600px 500px at 80% 90%, rgba(255,255,255,0.03), transparent 60%)',
+        }}
+      />
+      {/* Vignette */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: 'radial-gradient(ellipse 100% 100% at 50% 50%, transparent 50%, rgba(0,0,0,0.45) 100%)' }}
+      />
+
+      {/* Panel */}
+      <div className="relative w-[1140px] h-[700px] flex bg-gradient-panel rounded-nex-lg shadow-panel overflow-hidden animate-scale-in">
+        {/* Top accent line */}
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/40 to-transparent pointer-events-none" />
+
+        <Sidebar
+          hotels={hotels}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onCreate={() => setShowCreateHotel(true)}
+          onClose={close}
+        />
+
+        <div className="flex-1 overflow-hidden bg-nex-surface/40">
+          {selected ? (
+            <HotelDetail
+              hotel={selected}
+              onAddRoom={() => setShowCreateRoom(true)}
+              onEditRoom={setEditingRoomId}
+              onAskConfirm={askConfirm}
+              onAskPrompt={askPrompt}
+              onDeleted={() => setSelectedId(null)}
+            />
+          ) : (
+            <EmptyState />
+          )}
+        </div>
+      </div>
+
+      {showCreateHotel && (
+        <CreateHotelModal
+          onClose={() => setShowCreateHotel(false)}
+          onCreate={async (payload) => {
+            await fetchNui('createHotel', payload);
+            setShowCreateHotel(false);
+          }}
+        />
+      )}
+
+      {showCreateRoom && selected && (
+        <CreateRoomModal
+          hotel={selected}
+          onClose={() => setShowCreateRoom(false)}
+          onCreate={async (payload) => {
+            await fetchNui('createRoom', { hotelId: selected.id, ...payload });
+            setShowCreateRoom(false);
+          }}
+        />
+      )}
+
+      {editingRoom && selected && (
+        <RoomEditModal
+          hotel={selected}
+          room={editingRoom}
+          onClose={() => setEditingRoomId(null)}
+          onSave={async (patch) => {
+            await fetchNui('updateRoom', { hotelId: selected.id, roomId: editingRoom.id, ...patch });
+            setEditingRoomId(null);
+          }}
+          onAskDelete={() => askConfirm(
+            'Delete Room',
+            `Permanently delete "${editingRoom.label}"? This cannot be undone.`,
+            async () => {
+              await fetchNui('deleteRoom', { hotelId: selected.id, roomId: editingRoom.id });
+              setEditingRoomId(null);
+            },
+            { confirmLabel: 'Delete Room', danger: true },
+          )}
+          onTeleportTo={(coords) => fetchNui('teleport', coords)}
+        />
+      )}
+
+      {rentScreen}
+      {globalDialogs}
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="h-full flex items-center justify-center">
+      <div className="text-center max-w-xs">
+        <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-accent flex items-center justify-center text-2xl shadow-glow-accent mb-5 animate-glow-pulse">
+          🏨
+        </div>
+        <h3 className="text-base font-semibold text-nex-bright">Select a hotel</h3>
+        <p className="text-xs text-nex-muted mt-1.5 leading-relaxed">
+          Pick one from the sidebar to manage its rooms,<br />
+          or create a new hotel from scratch.
+        </p>
+      </div>
+    </div>
+  );
+}

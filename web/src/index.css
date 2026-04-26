@@ -1,0 +1,155 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Inter (UI) ─────────────────────────────────────────── */
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-Regular.ttf')   format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-Medium.ttf')    format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-SemiBold.ttf')  format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-Bold.ttf')      format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* ─── Roboto Mono (coords / tabular) ─────────────────────── */
+@font-face { font-family: 'Roboto Mono'; src: url('/fonts/RobotoMono-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Roboto Mono'; src: url('/fonts/RobotoMono-Medium.ttf')  format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Roboto Mono'; src: url('/fonts/RobotoMono-Bold.ttf')    format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+
+html { color-scheme: normal !important; }
+
+body {
+  background: none !important;
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100vh;
+  user-select: none;
+  overflow: hidden !important;
+  color: #d4d4d8;
+  letter-spacing: -0.005em;
+}
+
+p { margin: 0; }
+#root { height: 100%; }
+
+::selection { background: rgba(255,255,255,0.22); color: #fafafa; }
+
+/* ─── Scrollbars ─────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.07);
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+
+/* ─── Form base ──────────────────────────────────────────── */
+input, textarea, select {
+  background: transparent;
+  outline: none;
+  color: inherit;
+  font-family: inherit;
+}
+input::placeholder, textarea::placeholder { color: #52525b; }
+
+/* ─── Custom checkbox ────────────────────────────────────── */
+input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.02);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+input[type='checkbox']:hover { border-color: rgba(255,255,255,0.45); }
+input[type='checkbox']:checked {
+  background: #fafafa;
+  border-color: #fafafa;
+  box-shadow: 0 0 12px -2px rgba(255,255,255,0.45);
+}
+input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.5,8 7,11.5 12.5,5'/></svg>");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+@layer components {
+  /* ─── Buttons ───────────────────────────────────────── */
+  .nex-btn {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-nex
+           text-[13px] font-medium tracking-tight
+           transition-all duration-150 ease-out-expo select-none cursor-pointer
+           bg-nex-elevated text-nex-text border border-nex-border
+           hover:bg-nex-hover hover:border-nex-border-light hover:text-nex-bright
+           active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .nex-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-nex
+           text-[13px] font-semibold tracking-tight
+           transition-all duration-150 ease-out-expo select-none cursor-pointer
+           bg-gradient-to-br from-white to-nex-accent-deep
+           text-nex-bg border border-white/40
+           hover:from-white hover:to-white hover:text-black
+           active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.18), 0 6px 18px -4px rgba(255,255,255,0.30),
+                inset 0 1px 0 rgba(255,255,255,0.50);
+  }
+  .nex-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-nex
+           text-[13px] font-medium tracking-tight text-nex-danger
+           transition-all duration-150 ease-out-expo select-none cursor-pointer
+           bg-nex-danger-dim border border-nex-danger/30
+           hover:bg-nex-danger/20 hover:border-nex-danger/55 hover:text-nex-bright
+           active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .nex-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-nex-sm
+           text-[13px] font-medium text-nex-muted
+           transition-colors duration-150 select-none cursor-pointer
+           hover:bg-nex-hover hover:text-nex-bright
+           disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* ─── Inputs ────────────────────────────────────────── */
+  .nex-input {
+    @apply w-full px-3 py-2 rounded-nex-sm bg-nex-bg/80 border border-nex-border
+           text-nex-bright text-[13px] font-medium tracking-tight
+           transition-all duration-150;
+  }
+  .nex-input:focus {
+    @apply border-white/40 bg-nex-bg;
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.10);
+  }
+  .nex-label {
+    @apply block text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted mb-1.5;
+  }
+
+  /* ─── Cards ─────────────────────────────────────────── */
+  .nex-card {
+    @apply rounded-nex bg-nex-card border border-nex-border;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.025);
+  }
+  .nex-card-interactive {
+    @apply nex-card transition-all duration-200 cursor-pointer
+           hover:bg-gradient-card-hover hover:border-white/15;
+  }
+  .nex-card-interactive:hover {
+    box-shadow: 0 8px 24px -8px rgba(0,0,0,0.50),
+                inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+
+  /* ─── Section header ─────────────────────────────────── */
+  .nex-section-header {
+    @apply text-[10px] font-semibold uppercase tracking-[0.1em] text-nex-muted;
+  }
+}

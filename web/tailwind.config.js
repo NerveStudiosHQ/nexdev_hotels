@@ -1,0 +1,84 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        nex: {
+          bg: '#09090b',
+          surface: '#0e0e11',
+          card: '#141417',
+          elevated: '#1a1a1e',
+          hover: '#1f1f24',
+          active: '#27272d',
+          border: 'rgba(255,255,255,0.06)',
+          'border-light': 'rgba(255,255,255,0.10)',
+          'border-bright': 'rgba(255,255,255,0.16)',
+          dim: '#3f3f46',
+          muted: '#71717a',
+          subtle: '#a1a1aa',
+          text: '#d4d4d8',
+          bright: '#fafafa',
+          accent: '#fafafa',
+          'accent-soft': '#e4e4e7',
+          'accent-deep': '#d4d4d8',
+          'accent-dim': 'rgba(255,255,255,0.08)',
+          'accent-glow': 'rgba(255,255,255,0.22)',
+          danger: '#f87171',
+          'danger-dim': 'rgba(248,113,113,0.14)',
+          'danger-glow': 'rgba(248,113,113,0.30)',
+          success: '#4ade80',
+        },
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['Roboto Mono', 'monospace'],
+      },
+      borderRadius: {
+        nex: '10px',
+        'nex-lg': '14px',
+        'nex-sm': '6px',
+      },
+      boxShadow: {
+        'panel':       '0 40px 80px -20px rgba(0,0,0,0.90), 0 0 0 1px rgba(255,255,255,0.07), inset 0 1px 0 rgba(255,255,255,0.05)',
+        'modal':       '0 30px 60px -12px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.10), inset 0 1px 0 rgba(255,255,255,0.05)',
+        'card':        '0 1px 0 rgba(255,255,255,0.03), inset 0 1px 0 rgba(255,255,255,0.025)',
+        'card-hover':  '0 8px 24px -8px rgba(0,0,0,0.50), 0 0 0 1px rgba(255,255,255,0.16), inset 0 1px 0 rgba(255,255,255,0.05)',
+        'glow-accent': '0 0 28px -2px rgba(255,255,255,0.22), 0 0 0 1px rgba(255,255,255,0.20)',
+        'glow-danger': '0 0 32px -2px rgba(248,113,113,0.35)',
+        'inset-light': 'inset 0 1px 0 rgba(255,255,255,0.05)',
+      },
+      backgroundImage: {
+        'gradient-panel': 'linear-gradient(135deg, #14141a 0%, #0d0d10 100%)',
+        'gradient-accent': 'linear-gradient(135deg, #ffffff 0%, #d4d4d8 100%)',
+        'gradient-active': 'linear-gradient(90deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 100%)',
+        'gradient-card-hover': 'linear-gradient(135deg, #1c1c22 0%, #15151a 100%)',
+      },
+      keyframes: {
+        'fade-in':   { from: { opacity: '0' }, to: { opacity: '1' } },
+        'slide-up':  { from: { opacity: '0', transform: 'translateY(12px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        'scale-in':  { from: { opacity: '0', transform: 'scale(0.94)' }, to: { opacity: '1', transform: 'scale(1)' } },
+        'glow-pulse': {
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(255,255,255,0.0)' },
+          '50%':      { boxShadow: '0 0 24px 2px rgba(255,255,255,0.20)' },
+        },
+        'sweep': {
+          '0%':   { transform: 'translateX(-120%)', opacity: '0.0' },
+          '40%':  { opacity: '0.30' },
+          '100%': { transform: 'translateX(120%)', opacity: '0.0' },
+        },
+      },
+      animation: {
+        'fade-in':   'fade-in 0.18s ease-out',
+        'slide-up':  'slide-up 0.30s cubic-bezier(0.16, 1, 0.3, 1)',
+        'scale-in':  'scale-in 0.26s cubic-bezier(0.16, 1, 0.3, 1)',
+        'glow-pulse':'glow-pulse 2.6s ease-in-out infinite',
+      },
+      transitionTimingFunction: {
+        // exposes as `ease-out-expo` (Tailwind prepends `ease-`)
+        'out-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+  plugins: [],
+};

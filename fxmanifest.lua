@@ -1,0 +1,38 @@
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+
+name 'nex_hotels'
+author 'NEX Development'
+version '0.1.0'
+description 'Hotel system with in-game admin setup | Multi-Framework'
+
+shared_scripts {
+    '@ox_lib/init.lua',
+    'config.lua',
+}
+
+client_scripts {
+    'bridge/framework.lua',
+    'client/*.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'bridge/sv_framework.lua',
+    'server/*.lua',
+}
+
+ui_page 'web/build/index.html'
+
+files {
+    'web/build/index.html',
+    'web/build/assets/*.js',
+    'web/build/assets/*.css',
+    'web/build/fonts/*.ttf',
+}
+
+dependencies {
+    'oxmysql',
+    'ox_lib',
+}
