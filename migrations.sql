@@ -39,6 +39,11 @@ ALTER TABLE `nex_hotel_rooms` ADD COLUMN IF NOT EXISTS `minibar_x` FLOAT NULL;
 ALTER TABLE `nex_hotel_rooms` ADD COLUMN IF NOT EXISTS `minibar_y` FLOAT NULL;
 ALTER TABLE `nex_hotel_rooms` ADD COLUMN IF NOT EXISTS `minibar_z` FLOAT NULL;
 
+-- v0.5: allow multiple rentals per character (one per hotel) — drop the global
+-- per-owner UNIQUE constraint and replace with a per-hotel one.
+ALTER TABLE `nex_hotel_rentals` DROP INDEX `uniq_owner`;
+ALTER TABLE `nex_hotel_rentals` ADD UNIQUE KEY `uniq_owner_per_hotel` (`hotel_id`, `owner_identifier`);
+
 -- Persistent rentals (added in v0.4) — survives server restart + player reconnect.
 CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
     `hotel_id` INT UNSIGNED NOT NULL,

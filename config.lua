@@ -38,6 +38,14 @@ Config.Rent = {
     SweepIntervalMs = 60000,
 }
 
+-- ─── Hotel ownership ────────────────────────────────────────
+-- Optional feature: lets players purchase entire hotels for a `retail_price`
+-- and earn passive rental income. Off by default — when disabled, the admin UI
+-- hides the retail price field and no purchase flow is available. Flip to
+-- `true`, restart the resource, and the Pricing section appears in the admin
+-- panel along with the rest of the ownership UX (TODO: not yet wired up).
+Config.HotelOwnership = false
+
 -- ─── Minibar (ox_inventory shop) ─────────────────────────────
 -- Each room with a minibar coord registers a private shop with this stock.
 -- Stock is per-room; restocked when the resource restarts. Item names must

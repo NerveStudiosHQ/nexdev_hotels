@@ -35,7 +35,7 @@ export function PromptModal({
 
   return (
     <div className="absolute inset-0 z-[60] flex items-center justify-center animate-fade-in">
-      <div className="absolute inset-0 bg-black/75" onClick={onCancel} />
+      <div className="absolute inset-0 bg-black/75" />
       <div className="relative w-[420px] bg-gradient-panel rounded-nex-lg shadow-modal animate-scale-in overflow-hidden">
         <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
 

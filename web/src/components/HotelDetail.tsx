@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Hotel, Room, Elevator, ElevatorStop } from '../types';
 import { fetchNui } from '../utils/fetchNui';
 import {
@@ -16,8 +16,15 @@ type AskPrompt = (
   opts?: { label?: string; defaultValue?: string; placeholder?: string; confirmLabel?: string },
 ) => void;
 
+type Features = {
+  hotelOwnership: boolean;
+  rentMinDays: number;
+  rentMaxDays: number;
+};
+
 interface Props {
   hotel: Hotel;
+  features: Features;
   onAddRoom: () => void;
   onEditRoom: (id: number) => void;
   onAskConfirm: AskConfirm;
@@ -28,10 +35,17 @@ interface Props {
 const fmt = (c?: { x: number; y: number; z: number } | null) =>
   c ? `${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}` : '—';
 
-export function HotelDetail({ hotel, onAddRoom, onEditRoom, onAskConfirm, onAskPrompt, onDeleted }: Props) {
+export function HotelDetail({ hotel, features, onAddRoom, onEditRoom, onAskConfirm, onAskPrompt, onDeleted }: Props) {
   const [tab, setTab] = useState<'details' | 'rooms' | 'elevators'>('details');
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(hotel.name);
+
+  // Re-sync the local rename buffer from the server prop whenever it changes
+  // (and we're NOT actively typing). Prevents the input from getting stuck on
+  // a stale value if a sync arrives between renames.
+  useEffect(() => {
+    if (!renaming) setName(hotel.name);
+  }, [hotel.name, renaming]);
 
   const renameSubmit = async () => {
     if (name && name !== hotel.name) await fetchNui('updateHotel', { id: hotel.id, name });
@@ -76,7 +90,7 @@ export function HotelDetail({ hotel, onAddRoom, onEditRoom, onAskConfirm, onAskP
               <Sep />
               <span className="uppercase tracking-[0.08em] font-semibold text-nex-accent-soft">{hotel.interior_type}</span>
             </>)}
-            {hotel.retail_price > 0 && (<>
+            {features.hotelOwnership && hotel.retail_price > 0 && (<>
               <Sep />
               <span className="font-mono">${hotel.retail_price.toLocaleString()}</span>
             </>)}
@@ -90,7 +104,7 @@ export function HotelDetail({ hotel, onAddRoom, onEditRoom, onAskConfirm, onAskP
       <Tabs tab={tab} onChange={setTab} roomsCount={hotel.rooms.length} elevatorsCount={hotel.elevators.length} />
 
       <div className="flex-1 overflow-y-auto p-7 animate-fade-in" key={tab}>
-        {tab === 'details' && <DetailsTab hotel={hotel} />}
+        {tab === 'details' && <DetailsTab hotel={hotel} features={features} />}
         {tab === 'rooms'   && <RoomsTab hotel={hotel} onAdd={onAddRoom} onEdit={onEditRoom} />}
         {tab === 'elevators' && <ElevatorsTab hotel={hotel} onAskConfirm={onAskConfirm} onAskPrompt={onAskPrompt} />}
       </div>
@@ -165,12 +179,11 @@ const TabButton = forwardRef<HTMLButtonElement, {
 ));
 
 /* ─── Details Tab ───────────────────────────────────────────── */
-function DetailsTab({ hotel }: { hotel: Hotel }) {
+function DetailsTab({ hotel, features }: { hotel: Hotel; features: Features }) {
   const setEntrance = () => fetchNui('updateHotel', { id: hotel.id, set_entrance: true });
   const setExit     = () => fetchNui('updateHotel', { id: hotel.id, set_exit: true });
   const teleport    = (c: any) => fetchNui('teleport', c);
-
-  const meta = !!(hotel.blip || hotel.ped || hotel.description);
+  const update      = (patch: Record<string, any>) => fetchNui('updateHotel', { id: hotel.id, ...patch });
 
   return (
     <div className="space-y-5 max-w-3xl animate-slide-up">
@@ -191,30 +204,32 @@ function DetailsTab({ hotel }: { hotel: Hotel }) {
         </div>
       </Section>
 
-      {meta && (
-        <Section title="Metadata" subtitle="Imported from RiP-hotels — read-only for now.">
-          <div className="divide-y divide-nex-border">
-            {hotel.blip && (
-              <PropBlock label="Map Blip">
-                <PropRow k="Sprite" v={hotel.blip.sprite} />
-                <PropRow k="Color"  v={hotel.blip.color}  />
-                <PropRow k="Scale"  v={hotel.blip.scale}  />
-              </PropBlock>
-            )}
-            {hotel.ped && (
-              <PropBlock label="Front-Desk Ped">
-                <PropRow k="Hash" v={String(hotel.ped.hash)} />
-                <PropRow k="Pos"  v={`${hotel.ped.x.toFixed(1)}, ${hotel.ped.y.toFixed(1)}, ${hotel.ped.z.toFixed(1)}`} />
-              </PropBlock>
-            )}
-            {hotel.description && (
-              <PropBlock label="Description">
-                <p className="text-[12px] text-nex-subtle leading-relaxed">{hotel.description}</p>
-              </PropBlock>
-            )}
-          </div>
-        </Section>
-      )}
+      <Section title="Description" subtitle="Player-facing copy for the lobby & rooms.">
+        <DescriptionEditor
+          description={hotel.description ?? ''}
+          image={hotel.image ?? ''}
+          roomDescription={hotel.room_description ?? ''}
+          roomImage={hotel.room_image ?? ''}
+          onSave={(patch) => update(patch)}
+        />
+      </Section>
+
+      <Section title="Map Blip" subtitle="Toggle, sprite, color, scale.">
+        <BlipEditor blip={hotel.blip ?? null} onSave={(blip) => update({ blip })} />
+      </Section>
+
+      <Section title="Front-Desk Ped" subtitle="The clerk standing at the front desk.">
+        <PedEditor ped={hotel.ped ?? null} onSave={(payload) => update(payload)} />
+      </Section>
+
+      <Section title={features.hotelOwnership ? 'Pricing & Interior' : 'Interior'}>
+        <div className={features.hotelOwnership ? 'grid grid-cols-2 divide-x divide-nex-border' : ''}>
+          {features.hotelOwnership && (
+            <PricingEditor retailPrice={hotel.retail_price} onSave={(retail_price) => update({ retail_price })} />
+          )}
+          <InteriorEditor type={hotel.interior_type ?? null} onSave={(interior_type) => update({ interior_type })} />
+        </div>
+      </Section>
     </div>
   );
 }
@@ -228,24 +243,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
       </header>
       {children}
     </section>
-  );
-}
-
-function PropBlock({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="px-4 py-3">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted mb-1.5">{label}</div>
-      {children}
-    </div>
-  );
-}
-
-function PropRow({ k, v }: { k: string; v: any }) {
-  return (
-    <div className="flex items-center justify-between py-0.5 text-[12px]">
-      <span className="text-nex-muted">{k}</span>
-      <span className="text-nex-bright font-mono tabular-nums">{v}</span>
-    </div>
   );
 }
 
@@ -270,6 +267,208 @@ function CoordRow({ label, coords, icon, primary, secondaryClick }: {
         <button onClick={secondaryClick} className="nex-btn-ghost px-3 text-[12px]" title="Teleport here">
           <FiNavigation className="w-3.5 h-3.5" />
         </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Description editor ────────────────────────────────── */
+function DescriptionEditor({ description, image, roomDescription, roomImage, onSave }: {
+  description: string; image: string; roomDescription: string; roomImage: string;
+  onSave: (patch: Record<string, any>) => void;
+}) {
+  const [d, setD]   = useState(description);
+  const [im, setIm] = useState(image);
+  const [rd, setRd] = useState(roomDescription);
+  const [ri, setRi] = useState(roomImage);
+
+  // Re-sync when server pushes fresh data
+  useEffect(() => { setD(description); }, [description]);
+  useEffect(() => { setIm(image); }, [image]);
+  useEffect(() => { setRd(roomDescription); }, [roomDescription]);
+  useEffect(() => { setRi(roomImage); }, [roomImage]);
+
+  const dirty = d !== description || im !== image || rd !== roomDescription || ri !== roomImage;
+
+  return (
+    <div className="p-4 space-y-3">
+      <div>
+        <label className="nex-label">Hotel description</label>
+        <textarea value={d} onChange={(e) => setD(e.target.value)} className="nex-input h-16 resize-none" placeholder="Shown in the lobby UI" />
+      </div>
+      <div>
+        <label className="nex-label">Hotel image URL</label>
+        <input value={im} onChange={(e) => setIm(e.target.value)} className="nex-input" placeholder="https://…" />
+      </div>
+      <div>
+        <label className="nex-label">Default room description</label>
+        <textarea value={rd} onChange={(e) => setRd(e.target.value)} className="nex-input h-16 resize-none" placeholder="Shown in the room rental UI" />
+      </div>
+      <div>
+        <label className="nex-label">Default room image URL</label>
+        <input value={ri} onChange={(e) => setRi(e.target.value)} className="nex-input" placeholder="https://…" />
+      </div>
+      <div className="flex justify-end pt-1">
+        <button
+          onClick={() => onSave({ description: d, image: im, room_description: rd, room_image: ri })}
+          disabled={!dirty}
+          className="nex-btn-primary"
+        >
+          {dirty ? 'Save changes' : 'No changes'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Blip editor ───────────────────────────────────────── */
+type BlipShape = { sprite: number; color: number; scale: number; label: string };
+
+function BlipEditor({ blip, onSave }: { blip: BlipShape | null; onSave: (b: BlipShape | false) => void }) {
+  const [enabled, setEnabled] = useState(!!blip);
+  const [sprite,  setSprite]  = useState(blip?.sprite ?? 475);
+  const [color,   setColor]   = useState(blip?.color  ?? 13);
+  const [scale,   setScale]   = useState(blip?.scale  ?? 0.9);
+  const [label,   setLabel]   = useState(blip?.label  ?? '');
+
+  useEffect(() => {
+    setEnabled(!!blip);
+    if (blip) {
+      setSprite(blip.sprite); setColor(blip.color); setScale(blip.scale); setLabel(blip.label);
+    }
+  }, [blip]);
+
+  const save = () => onSave(enabled ? { sprite, color, scale, label } : false);
+
+  return (
+    <div className="p-4 space-y-3">
+      <label className="flex items-center gap-2.5 cursor-pointer">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <span className="text-[12px] text-nex-text">Show map blip for this hotel</span>
+      </label>
+
+      {enabled && (
+        <div className="grid grid-cols-2 gap-3 pl-6 animate-fade-in">
+          <div>
+            <label className="nex-label">Sprite</label>
+            <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input tabular-nums" />
+          </div>
+          <div>
+            <label className="nex-label">Color</label>
+            <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input tabular-nums" />
+          </div>
+          <div>
+            <label className="nex-label">Scale</label>
+            <input type="number" step="0.1" value={scale} onChange={(e) => setScale(+e.target.value)} className="nex-input tabular-nums" />
+          </div>
+          <div>
+            <label className="nex-label">Label</label>
+            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input" placeholder="Blip name on minimap" />
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end pt-1">
+        <button onClick={save} className="nex-btn-primary">Save</button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Ped editor ────────────────────────────────────────── */
+type PedShape = { hash: number | string; x: number; y: number; z: number; heading: number };
+
+function PedEditor({ ped, onSave }: { ped: PedShape | null; onSave: (payload: any) => void }) {
+  const [enabled, setEnabled] = useState(!!ped);
+  const [hash, setHash]       = useState<string>(ped ? String(ped.hash) : 'a_m_y_business_03');
+
+  useEffect(() => {
+    setEnabled(!!ped);
+    if (ped) setHash(String(ped.hash));
+  }, [ped]);
+
+  const save = () => {
+    if (!enabled) { onSave({ ped: false }); return; }
+    // Try to parse the hash field — accept either model name or numeric hash
+    const numeric = /^-?\d+$/.test(hash) ? Number(hash) : null;
+    const hashValue: number | string = numeric ?? hash;
+    onSave({ ped: { hash: hashValue, x: ped?.x ?? 0, y: ped?.y ?? 0, z: ped?.z ?? 0, heading: ped?.heading ?? 0 } });
+  };
+
+  const captureHere = () => {
+    const numeric = /^-?\d+$/.test(hash) ? Number(hash) : null;
+    const hashValue: number | string = numeric ?? hash;
+    onSave({ ped: { hash: hashValue, x: 0, y: 0, z: 0, heading: 0 }, set_ped_position: true });
+  };
+
+  return (
+    <div className="p-4 space-y-3">
+      <label className="flex items-center gap-2.5 cursor-pointer">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <span className="text-[12px] text-nex-text">Spawn a ped at the front desk</span>
+      </label>
+
+      {enabled && (
+        <div className="space-y-3 pl-6 animate-fade-in">
+          <div>
+            <label className="nex-label">Model name or hash</label>
+            <input value={hash} onChange={(e) => setHash(e.target.value)} className="nex-input font-mono" placeholder="a_m_y_business_03 or 852849614" />
+          </div>
+          {ped && (
+            <div className="rounded-nex-sm bg-nex-bg/50 px-3 py-2 text-[11px] text-nex-muted font-mono">
+              Position: {ped.x.toFixed(1)}, {ped.y.toFixed(1)}, {ped.z.toFixed(1)} · heading {ped.heading.toFixed(1)}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <button onClick={captureHere} className="nex-btn flex-1 text-[12px]">
+              <FiMapPin className="w-3.5 h-3.5" />
+              Set position to mine
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end pt-1">
+        <button onClick={save} className="nex-btn-primary">Save</button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Pricing & Interior editors ────────────────────────── */
+function PricingEditor({ retailPrice, onSave }: { retailPrice: number; onSave: (price: number) => void }) {
+  const [v, setV] = useState(retailPrice);
+  useEffect(() => { setV(retailPrice); }, [retailPrice]);
+  return (
+    <div className="p-4 space-y-2.5">
+      <label className="nex-label">Retail price (purchase cost for hotel ownership)</label>
+      <div className="flex gap-2">
+        <input
+          type="number"
+          value={v}
+          min={0}
+          onChange={(e) => setV(+e.target.value)}
+          className="nex-input flex-1 tabular-nums"
+        />
+        <button onClick={() => onSave(v)} disabled={v === retailPrice} className="nex-btn-primary">Save</button>
+      </div>
+    </div>
+  );
+}
+
+function InteriorEditor({ type, onSave }: { type: 'ipl' | 'mlo' | null; onSave: (t: string) => void }) {
+  const [v, setV] = useState<string>(type ?? '');
+  useEffect(() => { setV(type ?? ''); }, [type]);
+  return (
+    <div className="p-4 space-y-2.5">
+      <label className="nex-label">Interior type</label>
+      <div className="flex gap-2">
+        <select value={v} onChange={(e) => setV(e.target.value)} className="nex-input flex-1">
+          <option value="">— None —</option>
+          <option value="mlo">MLO (always loaded)</option>
+          <option value="ipl">IPL (loaded per-room)</option>
+        </select>
+        <button onClick={() => onSave(v)} disabled={v === (type ?? '')} className="nex-btn-primary">Save</button>
       </div>
     </div>
   );

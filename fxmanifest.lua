@@ -36,3 +36,7 @@ dependencies {
     'oxmysql',
     'ox_lib',
 }
+
+escrow_ignore {
+    'config.lua'
+}

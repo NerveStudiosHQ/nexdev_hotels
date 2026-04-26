@@ -6,11 +6,15 @@
 -- ═══════════════════════════════════════════════════════════
 
 local hotels = {}            -- snapshot from server
-local occupancy = {}         -- { [hotelId] = { [roomId] = true } } — server-broadcast
+local occupancy = {}         -- { [hotelId] = { roomId, roomId, ... } } — array of taken room IDs
+local doorLocks = {}         -- { [hotelId] = { [roomId] = true|false } } — true=locked, false=unlocked
 local blips = {}             -- [hotelId] = blip handle (hotel map blips)
 local peds  = {}             -- [hotelId] = ped handle
-local rental = nil           -- { hotelId, roomId } — set by server when player rents
-local rentalBlip = nil       -- private GPS blip pointing to my rented room's door
+-- A character can have one rental per hotel and rent at multiple hotels at once.
+local myRentals = {}         -- [hotelId] = { roomId, expiresAt }
+local rentalBlips = {}       -- [hotelId] = blip handle (private GPS marker per rented hotel)
+local doorInteracted = {}    -- [hotelId] = true once the renter has touched their door
+                              --             (suppresses GPS blip + cone marker after that)
 local insideRoom = nil       -- { hotelId, roomId } — set when player teleports in
 local enteredAt = 0          -- GetGameTimer() when player teleported in
 local LEAVE_COOLDOWN_MS = 2000  -- after entering, wait this long before leave prompt arms
@@ -41,41 +45,168 @@ local function findRoom(hotel, id)
     for _, r in ipairs(hotel.rooms) do if r.id == id then return r end end
 end
 
-local function clearRentalBlip()
-    if rentalBlip and DoesBlipExist(rentalBlip) then
-        SetBlipRoute(rentalBlip, false)
-        RemoveBlip(rentalBlip)
+--- Returns the visual CENTER of a door entity using its bounding box.
+--- Always lands mid-height on the door, regardless of where the model's
+--- origin is (some doors anchor at the bottom-hinge, others at the center).
+local function getDoorEntityCenter(hash, x, y, z, searchRadius)
+    if type(hash) == 'string' then hash = joaat(hash) end
+    local entity = GetClosestObjectOfType(
+        x + 0.0, y + 0.0, z + 0.0,
+        searchRadius or 2.0, hash, false, false, false
+    )
+    if entity ~= 0 then
+        local minD, maxD = GetModelDimensions(hash)
+        if minD and maxD then
+            local cx = (minD.x + maxD.x) * 0.5
+            local cy = (minD.y + maxD.y) * 0.5
+            local cz = (minD.z + maxD.z) * 0.5
+            return GetOffsetFromEntityInWorldCoords(entity, cx, cy, cz)
+        end
+        return GetEntityCoords(entity)
     end
-    rentalBlip = nil
+    -- Fallback when entity isn't streamed yet — best-guess at handle height
+    return vector3(x, y, z + 1.0)
 end
 
-local function showRentalBlip()
-    clearRentalBlip()
-    if not rental then return end
-    local hotel; for _, h in ipairs(hotels) do if h.id == rental.hotelId then hotel = h; break end end
+--- Returns `{coords}` for the renter's floating [E] indicator on a room.
+--- Single positioned door → its visual center (bounding-box midpoint).
+--- Double doors → midpoint between the two door centers.
+--- Falls back to room.entry (chest height) when no positioned doors exist
+--- AND no string-name door is set.
+function NexHotels_DoorIndicator(room)
+    if not room then return nil end
+
+    local raw = room.door_object
+
+    -- Positioned doors: use each door's bounding-box center, then average
+    if type(raw) == 'table' then
+        local list
+        if raw.x and raw.y and raw.z and (raw.hash or raw.model) then
+            list = { raw }
+        else
+            list = raw
+        end
+        local centers = {}
+        for _, d in ipairs(list) do
+            if type(d) == 'table' and d.x and d.y and d.z then
+                local hash = d.hash or d.model
+                local c = getDoorEntityCenter(hash, d.x, d.y, d.z, 2.0)
+                if c then centers[#centers + 1] = c end
+            end
+        end
+        if #centers > 0 then
+            local sx, sy, sz = 0.0, 0.0, 0.0
+            for _, c in ipairs(centers) do
+                sx = sx + c.x; sy = sy + c.y; sz = sz + c.z
+            end
+            local n = #centers
+            return { x = sx / n, y = sy / n, z = sz / n }
+        end
+    end
+
+    -- Legacy string/number model: search for entity near room.entry, take its center
+    if (type(raw) == 'string' or type(raw) == 'number') and room.entry then
+        local c = getDoorEntityCenter(raw, room.entry.x, room.entry.y, room.entry.z, 4.0)
+        if c then return { x = c.x, y = c.y, z = c.z } end
+    end
+
+    -- No door configured at all → chest-height marker at room.entry
+    if room.entry then
+        return { x = room.entry.x, y = room.entry.y, z = room.entry.z + 1.05 }
+    end
+    return nil
+end
+
+local function getDoorIndicator(room) return NexHotels_DoorIndicator(room) end
+
+--- Server-pushed lock state for a specific room. Defaults to locked.
+local function isMyDoorLocked(hotelId, roomId)
+    local m = doorLocks[hotelId]
+    if m == nil then return true end
+    local s = m[roomId]
+    if s == nil then return true end
+    return s
+end
+
+local function clearRentalBlipFor(hotelId)
+    local b = rentalBlips[hotelId]
+    if b and DoesBlipExist(b) then
+        SetBlipRoute(b, false)
+        RemoveBlip(b)
+    end
+    rentalBlips[hotelId] = nil
+end
+
+local function clearAllRentalBlips()
+    for hotelId in pairs(rentalBlips) do clearRentalBlipFor(hotelId) end
+end
+
+local function showRentalBlip(hotelId)
+    clearRentalBlipFor(hotelId)
+    local r = myRentals[hotelId]; if not r then return end
+    local hotel; for _, h in ipairs(hotels) do if h.id == hotelId then hotel = h; break end end
     if not hotel then return end
-    local room; for _, r in ipairs(hotel.rooms) do if r.id == rental.roomId then room = r; break end end
+    local room; for _, x in ipairs(hotel.rooms) do if x.id == r.roomId then room = x; break end end
     if not room or not room.entry then return end
 
     local b = AddBlipForCoord(room.entry.x, room.entry.y, room.entry.z)
-    SetBlipSprite(b, 40)         -- key
-    SetBlipColour(b, 0)          -- white
+    SetBlipSprite(b, 40)
+    SetBlipColour(b, 0)
     SetBlipScale(b, 0.85)
     SetBlipAsShortRange(b, false)
-    SetBlipRoute(b, true)        -- enable GPS route
+    SetBlipRoute(b, true)
     SetBlipRouteColour(b, 0)
     BeginTextCommandSetBlipName('STRING')
     AddTextComponentSubstringPlayerName(('Your Room — %s'):format(room.label or ''))
     EndTextCommandSetBlipName(b)
-    rentalBlip = b
+    rentalBlips[hotelId] = b
 end
 
+local function refreshAllRentalBlips()
+    for hotelId in pairs(myRentals) do showRentalBlip(hotelId) end
+end
+
+--- Safely teleport a player so they don't fall through MLO floors / under the map.
+--- Requests collision + interior at the destination, waits for them to actually
+--- load before lifting the screen fade.
 local function teleport(coords)
-    DoScreenFadeOut(Config.FadeDuration)
-    Wait(Config.FadeDuration)
+    local x, y, z = coords.x + 0.0, coords.y + 0.0, coords.z + 0.0
+    local h = coords.heading or 0.0
     local ped = PlayerPedId()
-    SetEntityCoords(ped, coords.x, coords.y, coords.z, false, false, false, false)
-    SetEntityHeading(ped, coords.heading or 0.0)
+
+    -- 1. Fade out and freeze movement so the player doesn't drift mid-load.
+    DoScreenFadeOut(Config.FadeDuration)
+    SetPlayerControl(PlayerId(), false, 0)
+    FreezeEntityPosition(ped, true)
+    local fadeDeadline = GetGameTimer() + Config.FadeDuration + 200
+    while not IsScreenFadedOut() and GetGameTimer() < fadeDeadline do Wait(0) end
+
+    -- 2. Pre-load collision and the interior at the destination.
+    RequestCollisionAtCoord(x, y, z)
+    NewLoadSceneStart(x, y, z, 0.0, 0.0, 0.0, 50.0, 0)
+    local interior = GetInteriorAtCoords(x, y, z)
+    if interior and interior ~= 0 then LoadInterior(interior) end
+
+    -- 3. Move the ped.
+    SetEntityCoords(ped, x, y, z, false, false, false, false)
+    SetEntityHeading(ped, h)
+
+    -- 4. Wait until the world is actually loaded around them. Bail after 5s
+    --    so we never strand the player on a black screen.
+    local loadDeadline = GetGameTimer() + 5000
+    while GetGameTimer() < loadDeadline do
+        local interiorReady = (interior == 0) or IsInteriorReady(interior)
+        local collisionReady = HasCollisionLoadedAroundEntity(ped)
+        if interiorReady and collisionReady then break end
+        RequestCollisionAtCoord(x, y, z)
+        if interior and interior ~= 0 then LoadInterior(interior) end
+        Wait(50)
+    end
+    if IsNewLoadSceneActive() then NewLoadSceneStop() end
+
+    -- 5. Restore control + fade back in.
+    FreezeEntityPosition(ped, false)
+    SetPlayerControl(PlayerId(), true, 0)
     Wait(150)
     DoScreenFadeIn(Config.FadeDuration)
 end
@@ -172,8 +303,8 @@ CreateThread(function()
 end)
 
 -- ─── IPL loading ─────────────────────────────────────────────
--- Replaces *f and *r placeholders the same way RiP-hotels does:
--- *f = floor number, *r = zero-padded room number (01-99)
+-- IPL templates can include placeholders that get expanded per-room:
+--   *f = floor number, *r = zero-padded room number (01-99)
 
 local function expandIpl(template, floor, room)
     return (template
@@ -204,7 +335,7 @@ RegisterNetEvent('nex_hotels:client:sync', function(data)
     _G.__nex_hotels_snapshot = hotels
     rebuildBlips()
     reconcilePeds()
-    if rental then showRentalBlip() end  -- re-attach if room data changed
+    refreshAllRentalBlips()
     if rentOpen and rentHotelId then
         local h; for _, x in ipairs(hotels) do if x.id == rentHotelId then h = x; break end end
         if h then
@@ -223,11 +354,16 @@ RegisterNetEvent('nex_hotels:client:notify', function(msg, type)
 end)
 
 RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, expiresAt)
-    rental = { hotelId = hotelId, roomId = roomId, expiresAt = expiresAt }
-    showRentalBlip()
-    -- If the rent screen is open, push the new rental info so the countdown updates live
-    if rentOpen and rentHotelId then
-        SendNUIMessage({ action = 'syncRentRental', data = { rental = rental } })
+    myRentals[hotelId] = { roomId = roomId, expiresAt = expiresAt }
+    doorInteracted[hotelId] = nil  -- new rental → re-show wayfinding indicators
+    showRentalBlip(hotelId)
+    -- If the rent screen is open AT THIS hotel, push the updated rental info so the
+    -- countdown banner updates live.
+    if rentOpen and rentHotelId == hotelId then
+        SendNUIMessage({
+            action = 'syncRentRental',
+            data = { rental = { hotelId = hotelId, roomId = roomId, expiresAt = expiresAt } },
+        })
     end
 end)
 
@@ -241,24 +377,48 @@ RegisterNetEvent('nex_hotels:client:occupancy', function(data)
     end
 end)
 
-RegisterNetEvent('nex_hotels:client:clearRental', function(exitCoords)
-    rental = nil
+RegisterNetEvent('nex_hotels:client:doorLocks', function(data)
+    doorLocks = data or {}
+    _G.__nex_hotels_doorLocks = doorLocks
+    -- Force the door system thread to reapply states immediately
+    TriggerEvent('nex_hotels:client:doorLocksChanged')
+end)
+
+RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, exitCoords)
+    -- Remove this specific hotel's rental.
+    myRentals[hotelId] = nil
+    doorInteracted[hotelId] = nil
+    clearRentalBlipFor(hotelId)
+
+    -- If the player was inside this hotel's room, also clear interior state.
+    if insideRoom and insideRoom.hotelId == hotelId then
+        insideRoom = nil
+        enteredAt = 0
+        TriggerEvent('nex_hotels:client:exitRoomZones')
+        if exitCoords then teleport(exitCoords) end
+        unloadRoomIpls()
+    end
+end)
+
+-- Sweep all rentals (character switch / detach).
+RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
+    myRentals = {}
+    doorInteracted = {}
     insideRoom = nil
     enteredAt = 0
-    clearRentalBlip()
+    clearAllRentalBlips()
     TriggerEvent('nex_hotels:client:exitRoomZones')
-    -- Teleport out FIRST, then unload IPLs — otherwise the player flickers
-    -- through an empty world for a frame.
-    if exitCoords then teleport(exitCoords) end
     unloadRoomIpls()
 end)
 
 -- "Leave Room" — go from the interior to the hallway right outside the door.
 -- Rental is kept, blip stays, IPLs stay loaded (the hallway is in the same IPL set).
-RegisterNetEvent('nex_hotels:client:exitToHallway', function(coords)
-    insideRoom = nil
-    enteredAt = 0
-    TriggerEvent('nex_hotels:client:exitRoomZones')
+RegisterNetEvent('nex_hotels:client:exitToHallway', function(hotelId, coords)
+    if insideRoom and insideRoom.hotelId == hotelId then
+        insideRoom = nil
+        enteredAt = 0
+        TriggerEvent('nex_hotels:client:exitRoomZones')
+    end
     if coords then teleport(coords) end
 end)
 
@@ -292,7 +452,7 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    clearBlips(); clearPeds(); clearRentalBlip(); unloadRoomIpls()
+    clearBlips(); clearPeds(); clearAllRentalBlips(); unloadRoomIpls()
 end)
 
 -- ─── front desk: rent menu (NUI-based) ─────────────────────
@@ -303,13 +463,18 @@ local rentHotelId = nil
 local function openRentMenu(hotel)
     rentOpen = true
     rentHotelId = hotel.id
+
+    -- Pass only the rental at THIS hotel (a player may have rentals at others).
+    local myHere = myRentals[hotel.id]
+    local rentalForUI = myHere and { hotelId = hotel.id, roomId = myHere.roomId, expiresAt = myHere.expiresAt } or nil
+
     SetNuiFocus(true, true)
     SendNUIMessage({
         action = 'openRent',
         data = {
             hotel = hotel,
             occupancy = occupancy[hotel.id] or {},
-            rental = rental,  -- so UI can mark "your current rental" if any
+            rental = rentalForUI,
         },
     })
 end
@@ -335,18 +500,32 @@ RegisterNUICallback('rentRoom', function(data, cb)
 end)
 
 RegisterNUICallback('rentExtend', function(data, cb)
-    -- Pay for `days` more days on top of the current expiry. Stays open so the
-    -- player can see the new countdown immediately.
-    if data and data.days then
-        TriggerServerEvent('nex_hotels:server:extend', data.days)
+    -- Pay for `days` more days at the rent screen's currently-open hotel.
+    if data and data.days and rentHotelId then
+        TriggerServerEvent('nex_hotels:server:extend', rentHotelId, data.days)
     end
     cb({ ok = true })
 end)
 
 RegisterNUICallback('rentCheckout', function(_, cb)
-    -- Player chose "Check Out" from the front-desk UI; ends rental + teleports to lobby exit
-    TriggerServerEvent('nex_hotels:server:checkout')
+    -- Check out of the hotel the rent screen is currently open at.
+    if rentHotelId then
+        TriggerServerEvent('nex_hotels:server:checkout', rentHotelId)
+    end
     closeRentMenu()
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('rentRecovery', function(_, cb)
+    -- Open the player's recovery locker (items recovered from past rentals).
+    local sid = lib.callback.await('nex_hotels:server:openRecovery', false)
+    if sid and GetResourceState('ox_inventory') == 'started' then
+        closeRentMenu()
+        Wait(50)
+        exports.ox_inventory:openInventory('stash', sid)
+    else
+        lib.notify({ description = 'Recovery locker unavailable.', type = 'error' })
+    end
     cb({ ok = true })
 end)
 
@@ -383,7 +562,22 @@ local function enterRoom(hotel, room)
         return
     end
     loadRoomIpls(hotel, room)
-    Wait(200)  -- give IPLs a tick to come online
+
+    -- Wait for the requested IPLs to actually become active, capped so we never
+    -- block forever. The teleport() helper below also waits on interior/collision
+    -- at the destination as a second layer of safety.
+    if #loadedIpls > 0 then
+        local deadline = GetGameTimer() + 4000
+        while GetGameTimer() < deadline do
+            local allReady = true
+            for _, name in ipairs(loadedIpls) do
+                if not IsIplActive(name) then allReady = false; break end
+            end
+            if allReady then break end
+            Wait(50)
+        end
+    end
+
     insideRoom = { hotelId = hotel.id, roomId = room.id }
     teleport(room.interior)
     -- Arm the leave prompt only after a short delay, so it doesn't fire instantly
@@ -455,34 +649,38 @@ CreateThread(function()
         local pcoords = GetEntityCoords(ped)
         local handled = false
 
-        if insideRoom then
-            local hotel = findHotel(insideRoom.hotelId)
-            local room  = findRoom(hotel, insideRoom.roomId)
-            if hotel and room then
-                local promptText, action
+        do
+            -- Renter-only in-room interactions (storage / safe / clothing / minibar).
+            -- Always active for any room you currently rent, gated by proximity.
+            -- Doors are handled separately by the keycap [E] indicator.
+            for hotelId, r in pairs(myRentals) do
+                local hotel = findHotel(hotelId)
+                local room  = findRoom(hotel, r.roomId)
+                if hotel and room then
+                    local promptText, action
+                    if room.storage and distSq(room.storage, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                        promptText, action = '[E] Open Storage', function() openStash(hotel, room, 'storage') end
+                    elseif room.safe and distSq(room.safe, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                        promptText, action = '[E] Open Safe', function() openStash(hotel, room, 'safe') end
+                    elseif room.clothing and distSq(room.clothing, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                        promptText, action = '[E] Change Clothes', function() openClothing(hotel, room) end
+                    elseif room.minibar and distSq(room.minibar, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                        promptText, action = '[E] Minibar', function() openMinibar(hotel, room) end
+                    end
 
-                if room.storage and distSq(room.storage, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                    promptText, action = '[E] Open Storage', function() openStash(hotel, room, 'storage') end
-                elseif room.safe and distSq(room.safe, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                    promptText, action = '[E] Open Safe', function() openStash(hotel, room, 'safe') end
-                elseif room.clothing and distSq(room.clothing, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                    promptText, action = '[E] Change Clothes', function() openClothing(hotel, room) end
-                elseif room.minibar and distSq(room.minibar, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                    promptText, action = '[E] Minibar', function() openMinibar(hotel, room) end
-                elseif room.interior and distSq(room.interior, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ
-                    and (GetGameTimer() - enteredAt) > LEAVE_COOLDOWN_MS then
-                    promptText, action = '[E] Leave Room', function() TriggerServerEvent('nex_hotels:server:leaveRoom') end
-                end
-
-                if promptText then
-                    sleep = 0; handled = true
-                    showPrompt(promptText)
-                    if IsControlJustReleased(0, Config.InteractKey) then
-                        hidePrompt(); action()
+                    if promptText then
+                        sleep = 0; handled = true
+                        showPrompt(promptText)
+                        if IsControlJustReleased(0, Config.InteractKey) then
+                            hidePrompt(); action()
+                        end
+                        break
                     end
                 end
             end
-        else
+        end
+
+        if not handled then
             -- Front desks (any hotel)
             for _, hotel in ipairs(hotels) do
                 if distSq(hotel.entrance, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
@@ -517,22 +715,87 @@ CreateThread(function()
                 end
             end
 
-            -- Player's own rented room door (any room they have rented)
-            if not handled and rental then
-                local hotel = findHotel(rental.hotelId)
-                local room  = findRoom(hotel, rental.roomId)
-                if hotel and room and room.entry and distSq(room.entry, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                    sleep = 0; handled = true
-                    showPrompt('[E] Enter Your Room')
-                    if IsControlJustReleased(0, Config.InteractKey) then
-                        hidePrompt(); enterRoom(hotel, room)
-                    end
-                end
-            end
+            -- (Renter doors are entirely handled by the dedicated floating
+            --  [E] indicator thread — no textUI prompt here.)
         end
 
         if not handled then hidePrompt() end
         end  -- close `else` of targetActive
+
+        Wait(sleep)
+    end
+end)
+
+-- ─── door lock indicator (renter only — ox_doorlock style) ─────
+-- A small floating "[E]" text at the renter's door indicator coord (single
+-- door position or midpoint of double doors). No marker, no textUI prompt,
+-- no target option — just the [E] hint and a direct key listener. Pressing
+-- E while in range toggles the door lock for that hotel.
+
+CreateThread(function()
+    local INTERACT_RANGE_SQ = 1.8 * 1.8
+    local SHOW_RANGE_SQ     = 10.0 * 10.0
+    local nuiVisible        = false  -- so we only send "hide" once when leaving range
+
+    while true do
+        local sleep = 250
+        local payload  -- non-nil = push to NUI this frame
+
+        if next(myRentals) then
+            local pcoords = GetEntityCoords(PlayerPedId())
+            local pressed = IsControlJustReleased(0, 38)
+            local closestD2, closestHotelId, closestInd, closestLocked
+
+            for hotelId, r in pairs(myRentals) do
+                local hotel = findHotel(hotelId)
+                local room  = findRoom(hotel, r.roomId)
+                if hotel and room then
+                    local ind = getDoorIndicator(room)
+                    if ind then
+                        local dx, dy, dz = pcoords.x - ind.x, pcoords.y - ind.y, pcoords.z - ind.z
+                        local d2 = dx*dx + dy*dy + dz*dz
+                        if d2 < SHOW_RANGE_SQ and (not closestD2 or d2 < closestD2) then
+                            closestD2      = d2
+                            closestHotelId = hotelId
+                            closestInd     = ind
+                            closestLocked  = isMyDoorLocked(hotelId, r.roomId)
+                        end
+                    end
+                end
+            end
+
+            if closestInd then
+                sleep = 0  -- update screen position every frame for smooth tracking
+                local onScreen, sx, sy = World3dToScreen2d(closestInd.x, closestInd.y, closestInd.z)
+                if onScreen then
+                    local distC = math.sqrt(closestD2)
+                    local scale = math.max(0.55, math.min(1.30, 2.0 / (distC + 1.2)))
+                    payload = {
+                        show   = true,
+                        x      = sx,
+                        y      = sy,
+                        locked = closestLocked,
+                        scale  = scale,
+                    }
+                end
+
+                if pressed and closestD2 < INTERACT_RANGE_SQ then
+                    TriggerServerEvent('nex_hotels:server:toggleDoorLock', closestHotelId)
+                    -- Player has found their door — drop the wayfinding indicators:
+                    -- the GPS blip + route AND the floating cone above the door.
+                    doorInteracted[closestHotelId] = true
+                    clearRentalBlipFor(closestHotelId)
+                end
+            end
+        end
+
+        if payload then
+            SendNUIMessage({ action = 'doorPrompt', data = payload })
+            nuiVisible = true
+        elseif nuiVisible then
+            SendNUIMessage({ action = 'doorPrompt', data = { show = false } })
+            nuiVisible = false
+        end
 
         Wait(sleep)
     end
@@ -546,37 +809,33 @@ CreateThread(function()
     while true do
         local sleep = 1000
 
-        if rental and not insideRoom then
-            local hotel; for _, h in ipairs(hotels) do if h.id == rental.hotelId then hotel = h; break end end
-            local room
-            if hotel then
-                for _, r in ipairs(hotel.rooms) do if r.id == rental.roomId then room = r; break end end
-            end
-
-            if room and room.entry then
-                local pcoords = GetEntityCoords(PlayerPedId())
-                local dx = pcoords.x - room.entry.x
-                local dy = pcoords.y - room.entry.y
-                local dz = pcoords.z - room.entry.z
-                local dist2 = dx*dx + dy*dy + dz*dz
-                if dist2 < (50.0 * 50.0) then
-                    sleep = 0
-                    -- gentle pulse
-                    local t = GetGameTimer() * 0.003
-                    local pulse = 0.85 + math.sin(t) * 0.15
-                    -- bobbing offset above the door
-                    local zOff = 1.4 + math.sin(t) * 0.10
-                    DrawMarker(
-                        0,  -- upside-down cone
-                        room.entry.x, room.entry.y, room.entry.z + zOff,
-                        0, 0, 0,    -- direction
-                        180.0, 0, 0, -- rotation (point down)
-                        0.55 * pulse, 0.55 * pulse, 0.55 * pulse,
-                        255, 255, 255, 200,
-                        true,  -- bobbing
-                        true,  -- face camera
-                        2, false, nil, nil, false
-                    )
+        if next(myRentals) and not insideRoom then
+            local pcoords = GetEntityCoords(PlayerPedId())
+            for hotelId, r in pairs(myRentals) do
+                -- Once the renter has touched their door at this hotel, the
+                -- cone is no longer needed — they've found the place.
+                if not doorInteracted[hotelId] then
+                    local hotel = findHotel(hotelId)
+                    local room  = findRoom(hotel, r.roomId)
+                    if room and room.entry then
+                        local dx = pcoords.x - room.entry.x
+                        local dy = pcoords.y - room.entry.y
+                        local dz = pcoords.z - room.entry.z
+                        if (dx*dx + dy*dy + dz*dz) < (50.0 * 50.0) then
+                            sleep = 0
+                            local t = GetGameTimer() * 0.003
+                            local pulse = 0.85 + math.sin(t) * 0.15
+                            local zOff = 1.4 + math.sin(t) * 0.10
+                            DrawMarker(
+                                0,
+                                room.entry.x, room.entry.y, room.entry.z + zOff,
+                                0, 0, 0, 180.0, 0, 0,
+                                0.55 * pulse, 0.55 * pulse, 0.55 * pulse,
+                                255, 255, 255, 200,
+                                true, true, 2, false, nil, nil, false
+                            )
+                        end
+                    end
                 end
             end
         end
@@ -584,6 +843,44 @@ CreateThread(function()
         Wait(sleep)
     end
 end)
+
+-- ─── Lock toggle (renter only — server validates) ──────────
+-- Toggles the lock on the rented room the player is closest to (or currently inside).
+RegisterCommand('togglehotellock', function()
+    if not next(myRentals) then
+        lib.notify({ description = 'You don\'t have a rented room.', type = 'error' })
+        return
+    end
+
+    -- If player is inside one of their rooms, toggle that. Otherwise pick the
+    -- nearest rented room's outside door.
+    local targetHotelId
+    if insideRoom and myRentals[insideRoom.hotelId] then
+        targetHotelId = insideRoom.hotelId
+    else
+        local pcoords = GetEntityCoords(PlayerPedId())
+        local bestDist
+        for hotelId, r in pairs(myRentals) do
+            local hotel = findHotel(hotelId); local room = findRoom(hotel, r.roomId)
+            if room and room.entry then
+                local dx = pcoords.x - room.entry.x
+                local dy = pcoords.y - room.entry.y
+                local dz = pcoords.z - room.entry.z
+                local d2 = dx*dx + dy*dy + dz*dz
+                if not bestDist or d2 < bestDist then
+                    bestDist, targetHotelId = d2, hotelId
+                end
+            end
+        end
+    end
+
+    if not targetHotelId then
+        lib.notify({ description = 'Get closer to your room\'s door.', type = 'error' })
+        return
+    end
+    TriggerServerEvent('nex_hotels:server:toggleDoorLock', targetHotelId)
+end, false)
+RegisterKeyMapping('togglehotellock', 'Toggle hotel room door lock', 'keyboard', '')
 
 -- ─── internal action API (used by cl_target.lua) ────────────
 -- File-local functions can't be reached from another file, so re-expose them
@@ -601,7 +898,7 @@ end)
 AddEventHandler('nex_hotels:internal:leaveRoom', function()
     if not insideRoom then return end
     if (GetGameTimer() - enteredAt) <= LEAVE_COOLDOWN_MS then return end
-    TriggerServerEvent('nex_hotels:server:leaveRoom')
+    TriggerServerEvent('nex_hotels:server:leaveRoom', insideRoom.hotelId)
 end)
 
 AddEventHandler('nex_hotels:internal:openStash', function(hotelId, roomId, kind)
@@ -625,9 +922,10 @@ AddEventHandler('nex_hotels:internal:openElevator', function(hotelId, elevId, cu
     if e then openFloorMenu(h, e, currentStopId) end
 end)
 
--- Public read access for cl_target (it can't see the file-locals)
+-- Public read access for cl_target (it can't see the file-locals).
+-- `rentals` is the per-hotel map; `rental` is kept for legacy single-rental code paths.
 function NexHotels_GetState()
-    return { rental = rental, insideRoom = insideRoom, enteredAt = enteredAt }
+    return { rentals = myRentals, insideRoom = insideRoom, enteredAt = enteredAt }
 end
 
 -- ─── debug markers ───────────────────────────────────────────

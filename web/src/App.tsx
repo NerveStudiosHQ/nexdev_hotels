@@ -11,6 +11,7 @@ import { RoomEditModal } from './components/RoomEditModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { PromptModal } from './components/PromptModal';
 import { RentScreen } from './components/RentScreen';
+import { DoorPrompt } from './components/DoorPrompt';
 
 const MOCK_HOTELS: Hotel[] = [
   {
@@ -67,6 +68,42 @@ export default function App() {
     title: string; message: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void;
   } | null>(null);
 
+  // Feature flags pushed from the server (Config subset). Defaults assume nothing
+  // optional is on, so the UI hides feature-gated sections until the server confirms.
+  const [features, setFeatures] = useState<{
+    hotelOwnership: boolean;
+    rentMinDays: number;
+    rentMaxDays: number;
+  }>({ hotelOwnership: false, rentMinDays: 1, rentMaxDays: 30 });
+
+  // While the admin is picking something in-world (door prop, etc.), hide the
+  // entire NUI so it doesn't cover the aim point. State is preserved (await on
+  // pickDoor stays pending) — we just turn the panel invisible.
+  const [pickerKind, setPickerKind] = useState<string | null>(null);
+  useNuiEvent<{ kind: string }>('pickerActive', (data) => setPickerKind(data?.kind ?? 'prop'));
+  useNuiEvent<void>('pickerDone', () => setPickerKind(null));
+
+  // Global door [E] keycap — renter only. Position + state pushed every frame
+  // by Lua via World3dToScreen2d (normalized 0..1 screen coords).
+  const [doorPrompt, setDoorPrompt] = useState<{
+    x: number; y: number; locked: boolean; scale: number;
+  } | null>(null);
+  useNuiEvent<{ show: boolean; x?: number; y?: number; locked?: boolean; scale?: number }>(
+    'doorPrompt',
+    (data) => {
+      if (!data?.show) {
+        setDoorPrompt(null);
+      } else {
+        setDoorPrompt({
+          x: data.x ?? 0.5,
+          y: data.y ?? 0.5,
+          locked: !!data.locked,
+          scale: data.scale ?? 1,
+        });
+      }
+    },
+  );
+
   const [promptState, setPromptState] = useState<{
     title: string; label?: string; defaultValue?: string; placeholder?: string;
     confirmLabel?: string; onConfirm: (value: string) => void;
@@ -75,28 +112,41 @@ export default function App() {
   // Player rent screen (separate from admin panel)
   const [rentState, setRentState] = useState<{
     hotel: Hotel;
-    occupancy: Record<number, boolean>;
+    occupancy: number[];   // array of taken room IDs (unambiguous over JSON)
     rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
   } | null>(null);
 
-  useNuiEvent<{ hotels: Hotel[] }>('open', (data) => {
+  useNuiEvent<{ hotels: Hotel[]; config?: typeof features }>('open', (data) => {
     setHotels(data?.hotels ?? []);
+    if (data?.config) setFeatures((prev) => ({ ...prev, ...data.config }));
     setOpen(true);
+  });
+  useNuiEvent<typeof features>('config', (data) => {
+    if (data) setFeatures((prev) => ({ ...prev, ...data }));
   });
   useNuiEvent<{ hotels: Hotel[] }>('sync', (data) => {
     setHotels(data?.hotels ?? []);
   });
   useNuiEvent<void>('close', () => setOpen(false));
 
-  useNuiEvent<{ hotel: Hotel; occupancy: Record<number, boolean>; rental: any }>('openRent', (data) => {
+  // Helper: server may send an empty Lua table which JSON encodes as `[]` or
+  // `{}` depending on the encoder. Normalize either form to a clean number[].
+  const normalizeOccupancy = (raw: any): number[] => {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.map(Number).filter((n) => Number.isFinite(n));
+    // Fallback for the legacy object form `{ "5": true }`
+    return Object.keys(raw).filter((k) => raw[k]).map(Number).filter((n) => Number.isFinite(n));
+  };
+
+  useNuiEvent<{ hotel: Hotel; occupancy: any; rental: any }>('openRent', (data) => {
     if (!data?.hotel) return;
-    setRentState({ hotel: data.hotel, occupancy: data.occupancy ?? {}, rental: data.rental ?? null });
+    setRentState({ hotel: data.hotel, occupancy: normalizeOccupancy(data.occupancy), rental: data.rental ?? null });
   });
-  useNuiEvent<{ hotel: Hotel; occupancy: Record<number, boolean> }>('syncRent', (data) => {
-    setRentState((prev) => prev ? { ...prev, hotel: data.hotel, occupancy: data.occupancy ?? {} } : null);
+  useNuiEvent<{ hotel: Hotel; occupancy: any }>('syncRent', (data) => {
+    setRentState((prev) => prev ? { ...prev, hotel: data.hotel, occupancy: normalizeOccupancy(data.occupancy) } : null);
   });
-  useNuiEvent<{ occupancy: Record<number, boolean> }>('syncRentOccupancy', (data) => {
-    setRentState((prev) => prev ? { ...prev, occupancy: data.occupancy ?? {} } : null);
+  useNuiEvent<{ occupancy: any }>('syncRentOccupancy', (data) => {
+    setRentState((prev) => prev ? { ...prev, occupancy: normalizeOccupancy(data.occupancy) } : null);
   });
   useNuiEvent<{ rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null }>('syncRentRental', (data) => {
     setRentState((prev) => prev ? { ...prev, rental: data.rental ?? null } : null);
@@ -179,12 +229,23 @@ export default function App() {
     </>
   );
 
-  if (!open) return (<>{rentScreen}{globalDialogs}</>);
+  // While picking, hide the panel visually but keep it mounted so any pending
+  // `await fetchNui` promise (e.g. door picker) can still resolve back into
+  // local component state without losing it.
+  const hideForPicker = pickerKind ? 'invisible pointer-events-none' : '';
+
+  if (!open) {
+    return (<>
+      <div className={hideForPicker}>{rentScreen}{globalDialogs}</div>
+      {pickerKind && <PickerHUD />}
+      {doorPrompt && <DoorPrompt {...doorPrompt} />}
+    </>);
+  }
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center animate-fade-in">
+    <div className={`absolute inset-0 flex items-center justify-center animate-fade-in ${hideForPicker}`}>
       {/* Layered backdrop — opaque, no backdrop-filter (CEF doesn't render it) */}
-      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" onClick={close} />
+      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -216,6 +277,7 @@ export default function App() {
           {selected ? (
             <HotelDetail
               hotel={selected}
+              features={features}
               onAddRoom={() => setShowCreateRoom(true)}
               onEditRoom={setEditingRoomId}
               onAskConfirm={askConfirm}
@@ -273,6 +335,24 @@ export default function App() {
 
       {rentScreen}
       {globalDialogs}
+
+      {/* Picker HUD overlays everything else, sibling to the hidden admin panel */}
+      {pickerKind && <PickerHUD />}
+      {doorPrompt && <DoorPrompt {...doorPrompt} />}
+    </div>
+  );
+}
+
+function PickerHUD() {
+  return (
+    <div className="fixed inset-0 z-[80] pointer-events-none flex items-end justify-center pb-12 animate-fade-in">
+      <div className="px-5 py-3 rounded-nex-lg bg-black/85 border border-white/15 shadow-modal text-[12px] text-nex-bright flex items-center gap-3">
+        <span className="inline-flex w-2 h-2 rounded-full bg-white animate-glow-pulse" />
+        <span>
+          Aim at the prop and <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">Left&nbsp;Click</span> to capture,{' '}
+          <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">⌫</span> to cancel.
+        </span>
+      </div>
     </div>
   );
 }

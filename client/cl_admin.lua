@@ -16,10 +16,19 @@ end
 -- Snapshot is owned + kept fresh by cl_main.lua via _G.__nex_hotels_snapshot
 local function snapshot() return _G.__nex_hotels_snapshot or {} end
 
+-- Server-pushed feature flags (e.g. hotelOwnership). Cached so admin reopens use it.
+local clientConfig = {}
+RegisterNetEvent('nex_hotels:client:config', function(c)
+    clientConfig = c or {}
+    if nuiOpen then
+        SendNUIMessage({ action = 'config', data = clientConfig })
+    end
+end)
+
 local function openNui()
     nuiOpen = true
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', data = { hotels = snapshot() } })
+    SendNUIMessage({ action = 'open', data = { hotels = snapshot(), config = clientConfig } })
 end
 
 local function closeNui()
@@ -36,10 +45,12 @@ RegisterNetEvent('nex_hotels:client:openAdmin', function(data)
 end)
 
 -- Push fresh data into the UI when the server broadcasts a sync while admin is open.
--- (cl_main owns the actual `nex_hotels:client:sync` net event registration.)
-AddEventHandler('nex_hotels:client:sync', function(_)
+-- IMPORTANT: read from the `data` arg, NOT from `_G.__nex_hotels_snapshot`. Because
+-- cl_admin.lua loads alphabetically BEFORE cl_main.lua, our handler runs first —
+-- the global hasn't been updated yet at this point. Using `data` always gets fresh.
+AddEventHandler('nex_hotels:client:sync', function(data)
     if nuiOpen then
-        SendNUIMessage({ action = 'sync', data = { hotels = snapshot() } })
+        SendNUIMessage({ action = 'sync', data = { hotels = data or {} } })
     end
 end)
 
@@ -67,11 +78,31 @@ end)
 
 RegisterNUICallback('updateHotel', function(data, cb)
     local patch = {}
-    if data.name then patch.name = data.name end
+    if data.name             then patch.name             = data.name end
+    if data.description      ~= nil then patch.description      = data.description end
+    if data.image            ~= nil then patch.image            = data.image end
+    if data.room_description ~= nil then patch.room_description = data.room_description end
+    if data.room_image       ~= nil then patch.room_image       = data.room_image end
+    if data.retail_price     ~= nil then patch.retail_price     = data.retail_price end
+    if data.interior_type    ~= nil then patch.interior_type    = data.interior_type end
+
     if data.set_entrance then patch.entrance = getPlayerCoords() end
     if data.set_exit     then patch.exit     = getPlayerCoords() end
-    if data.blip ~= nil  then patch.blip = data.blip end
-    if data.description ~= nil then patch.description = data.description end
+
+    if data.blip ~= nil then patch.blip = data.blip end  -- false=clear, table=set
+    if data.ped  ~= nil then
+        if data.ped == false then
+            patch.ped = false  -- explicit clear
+        elseif type(data.ped) == 'table' then
+            -- Optionally capture player position into the ped data
+            if data.set_ped_position then
+                local c = getPlayerCoords()
+                data.ped.x, data.ped.y, data.ped.z, data.ped.heading = c.x, c.y, c.z, c.heading
+            end
+            patch.ped = data.ped
+        end
+    end
+
     TriggerServerEvent('nex_hotels:server:admin:updateHotel', data.id, patch)
     cb({ ok = true })
 end)
@@ -106,6 +137,11 @@ RegisterNUICallback('updateRoom', function(data, cb)
     if data.set_clothing then patch.clothing = getPlayerCoords() end
     if data.set_safe     then patch.safe     = getPlayerCoords() end
     if data.set_minibar  then patch.minibar  = getPlayerCoords() end
+    -- door_object is an array of model names (strings) and/or hash numbers.
+    -- An empty array clears all doors; omitting leaves the existing list alone.
+    if data.door_object ~= nil and type(data.door_object) == 'table' then
+        patch.door_object = data.door_object
+    end
     TriggerServerEvent('nex_hotels:server:admin:updateRoom', data.hotelId, data.roomId, patch)
     cb({ ok = true })
 end)
@@ -151,6 +187,134 @@ end)
 RegisterNUICallback('deleteStop', function(data, cb)
     TriggerServerEvent('nex_hotels:server:admin:deleteStop', data.hotelId, data.elevatorId, data.stopId)
     cb({ ok = true })
+end)
+
+-- ─── Door picker (raycast from camera) ───────────────────────
+-- Continuously raycasts while picker is active, draws a glowing outline on the
+-- prop you're aiming at + a marker at the hit point + 3D label showing the model.
+-- Press E to capture (model hash + exact world coords), BACKSPACE to cancel.
+
+--- Returns `hit, entity, coords` from a single camera raycast.
+local function rayFromCamera(distance)
+    local cam = GetGameplayCamCoord()
+    local rot = GetGameplayCamRot(2)
+    local rx, rz = math.rad(rot.x), math.rad(rot.z)
+    local cosX = math.abs(math.cos(rx))
+    local fwd = vector3(-math.sin(rz) * cosX, math.cos(rz) * cosX, math.sin(rx))
+    local endP = cam + fwd * distance
+    local h = StartExpensiveSynchronousShapeTestLosProbe(
+        cam.x, cam.y, cam.z,
+        endP.x, endP.y, endP.z,
+        -1, PlayerPedId(), 0
+    )
+    local _, hit, hitCoords, _, entity = GetShapeTestResult(h)
+    if hit == 1 and entity and entity ~= 0 then
+        return true, entity, hitCoords
+    end
+    return false, 0, vector3(0, 0, 0)
+end
+
+local function draw3DText(x, y, z, text)
+    local cam = GetGameplayCamCoord()
+    local dist = #(vector3(cam.x, cam.y, cam.z) - vector3(x, y, z))
+    if dist > 18.0 then return end
+    local scale = math.max(0.30, 1.2 / (dist + 0.5))
+    SetDrawOrigin(x, y, z, 0)
+    SetTextScale(scale * 0.8, scale)
+    SetTextFont(4)
+    SetTextProportional(true)
+    SetTextColour(255, 255, 255, 215)
+    SetTextOutline()
+    SetTextEntry('STRING')
+    SetTextCentre(true)
+    AddTextComponentString(text)
+    DrawText(0, 0)
+    ClearDrawOrigin()
+end
+
+RegisterNUICallback('pickDoor', function(_, cb)
+    if not nuiOpen then cb({ ok = false }); return end
+    local previousFocus = nuiOpen
+    SetNuiFocus(false, false)
+    SendNUIMessage({ action = 'pickerActive', data = { kind = 'door' } })
+
+    CreateThread(function()
+        local deadline = GetGameTimer() + 60000
+        local picked, cancelled = nil, false
+        local lastEntity = 0
+
+        while GetGameTimer() < deadline and not cancelled and not picked do
+            -- Disable controls that would cause unwanted actions while picking:
+            -- left click = attack/fire, right click = aim, also disable melee + scroll-wheel weapon swap
+            DisableControlAction(0, 24,  true)  -- INPUT_ATTACK         (left click)
+            DisableControlAction(0, 25,  true)  -- INPUT_AIM            (right click)
+            DisableControlAction(0, 257, true)  -- INPUT_ATTACK2
+            DisableControlAction(0, 263, true)  -- INPUT_MELEE_ATTACK1
+            DisableControlAction(0, 264, true)  -- INPUT_MELEE_ATTACK2
+            DisableControlAction(0, 140, true)  -- INPUT_MELEE_ATTACK_LIGHT
+            DisableControlAction(0, 141, true)  -- INPUT_MELEE_ATTACK_HEAVY
+            DisableControlAction(0, 142, true)  -- INPUT_MELEE_ATTACK_ALTERNATE
+            DisableControlAction(0, 37,  true)  -- INPUT_SELECT_WEAPON  (Tab)
+            DisableControlAction(0, 75,  true)  -- INPUT_VEH_EXIT       (F)
+
+            local hit, entity, coords = rayFromCamera(12.0)
+
+            -- Toggle outline only when the aimed entity changes (smooth transitions)
+            if entity ~= lastEntity then
+                if lastEntity ~= 0 and DoesEntityExist(lastEntity) then
+                    SetEntityDrawOutline(lastEntity, false)
+                end
+                if hit and DoesEntityExist(entity) then
+                    SetEntityDrawOutline(entity, true)
+                    SetEntityDrawOutlineColor(0, 220, 255, 220)  -- cyan
+                end
+                lastEntity = entity
+            end
+
+            -- Visual cues at the hit point
+            if hit then
+                DrawMarker(28, coords.x, coords.y, coords.z,
+                    0, 0, 0, 0, 0, 0,
+                    0.18, 0.18, 0.18,
+                    0, 220, 255, 180,
+                    false, false, 2, true, nil, nil, false)
+
+                local ec = GetEntityCoords(entity)
+                local model = GetEntityModel(entity)
+                draw3DText(ec.x, ec.y, ec.z + 0.6, ('Door  ·  hash %d'):format(model))
+            end
+
+            BeginTextCommandDisplayHelp('STRING')
+            if hit then
+                AddTextComponentSubstringPlayerName('~INPUT_ATTACK~ Capture this door     ~INPUT_FRONTEND_DELETE~ Cancel')
+            else
+                AddTextComponentSubstringPlayerName('Aim at a door     ~INPUT_FRONTEND_DELETE~ Cancel')
+            end
+            EndTextCommandDisplayHelp(0, false, true, -1)
+
+            -- Use DisabledControlJustPressed since we disabled the underlying control above
+            if IsDisabledControlJustPressed(0, 24) and hit then  -- left click
+                local ec = GetEntityCoords(entity)
+                picked = {
+                    hash = GetEntityModel(entity),
+                    x = ec.x, y = ec.y, z = ec.z,
+                }
+            elseif IsControlJustPressed(0, 177) then  -- BACKSPACE
+                cancelled = true
+            end
+
+            Wait(0)
+        end
+
+        -- Cleanup outline on whichever entity was last hovered
+        if lastEntity ~= 0 and DoesEntityExist(lastEntity) then
+            SetEntityDrawOutline(lastEntity, false)
+        end
+
+        if previousFocus then SetNuiFocus(true, true) end
+        SendNUIMessage({ action = 'pickerDone', data = { door = picked or false } })
+        cb({ ok = picked ~= nil, door = picked })
+    end)
 end)
 
 RegisterNUICallback('teleport', function(data, cb)

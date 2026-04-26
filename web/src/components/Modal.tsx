@@ -19,7 +19,7 @@ export function Modal({ title, subtitle, onClose, children, width = 480 }: Props
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center animate-fade-in">
       {/* Solid layered backdrop — no backdrop-filter (CEF doesn't render it) */}
-      <div className="absolute inset-0 bg-black/75" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/75" />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(ellipse 600px 500px at 50% 50%, rgba(255,255,255,0.06), transparent 65%)' }}

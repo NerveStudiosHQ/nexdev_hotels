@@ -74,8 +74,8 @@ local function rowToRoom(row)
 end
 
 function LoadHotels()
-    -- One-shot backfill: any hotel whose exit_* is (0,0,0) was imported from
-    -- RiP-hotels' default Exit placeholder. Copy entrance_* over so checkout works.
+    -- One-shot backfill: any hotel whose exit_* is (0,0,0) gets its entrance
+    -- coords mirrored over, so /checkout doesn't drop the player into the ocean.
     MySQL.update.await([[
         UPDATE nex_hotels
         SET exit_x = entrance_x, exit_y = entrance_y, exit_z = entrance_z, exit_h = entrance_h
@@ -204,42 +204,94 @@ function CreateHotel(d)
     return id
 end
 
+--- Updates a hotel using a partial patch. Only fields present in `d` are touched.
+--- For nullable string fields (description/image/etc.), pass an empty string to clear.
+--- For blip/ped, pass `false` to clear. Pass an object to set/replace.
+--- For coords (entrance/exit), pass a vec table to overwrite.
 function UpdateHotel(id, d)
     id = tonumber(id); local h = hotels[id]; if not h then return false end
-    local entrance = d.entrance or h.entrance
-    local exit_    = d.exit     or h.exit
-    MySQL.update.await([[
-        UPDATE nex_hotels SET
-            name = COALESCE(?, name),
-            description = COALESCE(?, description),
-            image = COALESCE(?, image),
-            room_description = COALESCE(?, room_description),
-            room_image = COALESCE(?, room_image),
-            blip = ?,
-            entrance_x = ?, entrance_y = ?, entrance_z = ?, entrance_h = ?,
-            exit_x = ?,     exit_y = ?,     exit_z = ?,     exit_h = ?,
-            retail_price = COALESCE(?, retail_price),
-            ped = ?,
-            interior_type = COALESCE(?, interior_type),
-            interior_loading = ?
-        WHERE id = ?
-    ]], {
-        d.name, d.description, d.image, d.room_description, d.room_image,
-        (d.blip and json.encode(d.blip)) or (h.blip and json.encode(h.blip)) or nil,
-        entrance.x, entrance.y, entrance.z, entrance.heading or 0.0,
-        exit_.x,    exit_.y,    exit_.z,    exit_.heading    or 0.0,
-        d.retail_price,
-        (d.ped and json.encode(d.ped)) or (h.ped and json.encode(h.ped)) or nil,
-        d.interior_type,
-        (d.interior_loading and json.encode(d.interior_loading)) or (h.interior_loading and json.encode(h.interior_loading)) or nil,
-        id,
-    })
-    -- Refresh from DB to mirror canonical state
+
+    local sets, params = {}, {}
+    local function add(sql, value)
+        sets[#sets + 1] = sql
+        params[#params + 1] = value
+    end
+
+    -- Plain string / number fields: explicit empty-string => NULL
+    local function strField(key, col)
+        if d[key] == nil then return end
+        local v = d[key]
+        if type(v) == 'string' and v == '' then v = nil end
+        add(col .. ' = ?', v)
+    end
+
+    if d.name and d.name ~= '' then add('name = ?', d.name) end
+    strField('description',      'description')
+    strField('image',            'image')
+    strField('room_description', 'room_description')
+    strField('room_image',       'room_image')
+    strField('interior_type',    'interior_type')
+
+    if d.retail_price ~= nil then
+        add('retail_price = ?', tonumber(d.retail_price) or 0)
+    end
+
+    -- Blip: false=clear, table=set, omitted=leave alone
+    if d.blip ~= nil then
+        if d.blip == false then
+            add('blip = ?', nil)
+        elseif type(d.blip) == 'table' then
+            add('blip = ?', json.encode(d.blip))
+        end
+    end
+
+    -- Ped: same semantics
+    if d.ped ~= nil then
+        if d.ped == false then
+            add('ped = ?', nil)
+        elseif type(d.ped) == 'table' then
+            add('ped = ?', json.encode(d.ped))
+        end
+    end
+
+    -- Interior loading (IPL config blob): false=clear, table=set
+    if d.interior_loading ~= nil then
+        if d.interior_loading == false then
+            add('interior_loading = ?', nil)
+        elseif type(d.interior_loading) == 'table' then
+            add('interior_loading = ?', json.encode(d.interior_loading))
+        end
+    end
+
+    -- Coords: pass full vec to overwrite
+    if d.entrance then
+        sets[#sets + 1] = 'entrance_x = ?'; params[#params + 1] = d.entrance.x
+        sets[#sets + 1] = 'entrance_y = ?'; params[#params + 1] = d.entrance.y
+        sets[#sets + 1] = 'entrance_z = ?'; params[#params + 1] = d.entrance.z
+        sets[#sets + 1] = 'entrance_h = ?'; params[#params + 1] = d.entrance.heading or 0.0
+    end
+    if d.exit then
+        sets[#sets + 1] = 'exit_x = ?'; params[#params + 1] = d.exit.x
+        sets[#sets + 1] = 'exit_y = ?'; params[#params + 1] = d.exit.y
+        sets[#sets + 1] = 'exit_z = ?'; params[#params + 1] = d.exit.z
+        sets[#sets + 1] = 'exit_h = ?'; params[#params + 1] = d.exit.heading or 0.0
+    end
+
+    if #sets == 0 then return true end  -- nothing to do
+
+    table.insert(params, id)
+    MySQL.update.await(
+        ('UPDATE nex_hotels SET %s WHERE id = ?'):format(table.concat(sets, ', ')),
+        params
+    )
+
+    -- Refresh from DB to mirror canonical state, preserve rooms/elevators sub-tables
     local row = MySQL.single.await('SELECT * FROM nex_hotels WHERE id = ?', { id })
     if row then
-        local rooms = h.rooms
+        local rooms, elevators = h.rooms, h.elevators
         hotels[id] = rowToHotel(row)
         hotels[id].rooms = rooms
+        hotels[id].elevators = elevators
     end
     return true
 end
@@ -456,16 +508,10 @@ CreateThread(function()
     ok, err = pcall(LoadHotels)
     if not ok then print(('[nex_hotels][boot] LoadHotels crashed: %s'):format(tostring(err))) end
 
-    -- First-run convenience: auto-import from RiP-hotels if DB is empty.
-    if next(hotels) == nil and LoadResourceFile('RiP-hotels', 'config.lua') then
-        print('[nex_hotels] Boot: DB is empty, RiP-hotels detected, auto-importing…')
-        ok, err = pcall(function()
-            local createdH, createdR, _, errors = ImportFromRip()
-            print(('[nex_hotels] Auto-import: %d hotel(s), %d room(s), %d error(s).'):format(
-                createdH, createdR, #errors))
-            for _, e in ipairs(errors) do print('[nex_hotels][import][err] ' .. e) end
-        end)
-        if not ok then print(('[nex_hotels][boot] Auto-import crashed: %s'):format(tostring(err))) end
+    if next(hotels) == nil then
+        print('[nex_hotels] Boot: DB is empty.')
+        print('[nex_hotels]   - To seed bundled MLOs/IPLs: run a file from the imports/ folder against your DB, OR')
+        print('[nex_hotels]   - Use /hoteladmin in-game to create hotels manually.')
     end
 
     print('[nex_hotels] Boot: firing storageReady…')

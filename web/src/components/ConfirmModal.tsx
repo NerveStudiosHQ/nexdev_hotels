@@ -27,7 +27,7 @@ export function ConfirmModal({
 
   return (
     <div className="absolute inset-0 z-[60] flex items-center justify-center animate-fade-in">
-      <div className="absolute inset-0 bg-black/80" onClick={onCancel} />
+      <div className="absolute inset-0 bg-black/80" />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{

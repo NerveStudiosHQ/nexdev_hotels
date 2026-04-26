@@ -22,11 +22,11 @@ CreateThread(function()
     -- worldZoneIds  : always-on, communal (front desks, elevator stops). ~3-30 per server.
     -- myRoomZoneId  : a single zone for the renter's OWN room door only — not 1-per-room
     --                 across all hotels (which would be 100+ zones every client raycasts).
-    -- interiorZoneIds: in-room zones (storage / clothing / safe / minibar / leave),
-    --                 only registered while the player is actually inside their room.
+    -- (interior zones live in `interiorZoneIdsByHotel` further down — they're
+    -- now always-on per rental and gated by canInteract instead of mounted/
+    -- unmounted on enter/exit events.)
     local worldZoneIds = {}
-    local interiorZoneIds = {}
-    local myRoomZoneId = nil
+    local myRoomZoneIds = {}  -- [hotelId] = zoneId — one per rented hotel
 
     local function clearZones(list)
         for _, id in ipairs(list) do
@@ -92,48 +92,59 @@ CreateThread(function()
         end
     end
 
-    -- ─── my own rented room door (single zone, renter-only) ──
-    local function clearMyRoomZone()
-        if myRoomZoneId then
-            pcall(exports.ox_target.removeZone, exports.ox_target, myRoomZoneId)
-            myRoomZoneId = nil
+    -- ─── my own rented room doors (one zone per rented hotel, renter-only) ──
+    local function clearOneMyRoomZone(hotelId)
+        local id = myRoomZoneIds[hotelId]
+        if id then
+            pcall(exports.ox_target.removeZone, exports.ox_target, id)
+            myRoomZoneIds[hotelId] = nil
         end
     end
 
-    local function refreshMyRoomZone()
-        clearMyRoomZone()
-        local s = NexHotels_GetState and NexHotels_GetState() or {}
-        if not s.rental then return end
-
-        local hotels = _G.__nex_hotels_snapshot or {}
-        local hotel; for _, h in ipairs(hotels) do if h.id == s.rental.hotelId then hotel = h; break end end
-        if not hotel then return end
-        local room; for _, r in ipairs(hotel.rooms) do if r.id == s.rental.roomId then room = r; break end end
-        if not room or not room.entry then return end
-
-        myRoomZoneId = addBox(room.entry, vec3(1.6, 1.6, 2.4), {
-            {
-                name = ('nex_hotel_my_room_%d_%d'):format(hotel.id, room.id),
-                label = ('Enter Your Room — %s'):format(room.label),
-                icon = 'fa-solid fa-door-open',
-                distance = 1.8,
-                canInteract = function()
-                    local s2 = NexHotels_GetState and NexHotels_GetState() or {}
-                    return s2.rental
-                       and s2.rental.hotelId == hotel.id
-                       and s2.rental.roomId == room.id
-                       and not s2.insideRoom
-                end,
-                onSelect = function()
-                    TriggerEvent('nex_hotels:internal:enterRoom', hotel.id, room.id)
-                end,
-            },
-        })
+    local function clearAllMyRoomZones()
+        for hotelId in pairs(myRoomZoneIds) do clearOneMyRoomZone(hotelId) end
     end
 
-    -- ─── inside the rented room ─────────────────────────────
-    local function rebuildInteriorZones(hotelId, roomId)
-        clearZones(interiorZoneIds)
+    local function addMyRoomZoneFor(_hotelId, _roomId)
+        -- Renter door interaction is entirely handled by the floating [E]
+        -- indicator + direct E-key polling in cl_main. No target zone needed.
+    end
+
+    --- Reconcile: ensure exactly one zone per rented hotel.
+    local function refreshAllMyRoomZones()
+        local s = NexHotels_GetState and NexHotels_GetState() or {}
+        local mine = s.rentals or {}
+        -- Drop stale zones (rented elsewhere, then rental ended)
+        for hotelId in pairs(myRoomZoneIds) do
+            if not mine[hotelId] then clearOneMyRoomZone(hotelId) end
+        end
+        -- Add / refresh active ones
+        for hotelId, r in pairs(mine) do
+            addMyRoomZoneFor(hotelId, r.roomId)
+        end
+    end
+
+    -- ─── in-room interactions (per rental, always-on) ─────────
+    -- One zone-set per rented hotel: storage, safe, wardrobe, minibar.
+    -- canInteract gates by current rental ownership so other players walking
+    -- through the room never see the options.
+    local interiorZoneIdsByHotel = {}  -- [hotelId] = { zoneId, zoneId, ... }
+
+    local function clearInteriorFor(hotelId)
+        local list = interiorZoneIdsByHotel[hotelId]
+        if not list then return end
+        for _, id in ipairs(list) do
+            pcall(exports.ox_target.removeZone, exports.ox_target, id)
+        end
+        interiorZoneIdsByHotel[hotelId] = nil
+    end
+
+    local function clearAllInterior()
+        for hotelId in pairs(interiorZoneIdsByHotel) do clearInteriorFor(hotelId) end
+    end
+
+    local function buildInteriorFor(hotelId, roomId)
+        clearInteriorFor(hotelId)
 
         local hotels = _G.__nex_hotels_snapshot or {}
         local hotel; for _, h in ipairs(hotels) do if h.id == hotelId then hotel = h; break end end
@@ -141,11 +152,19 @@ CreateThread(function()
         local room; for _, r in ipairs(hotel.rooms) do if r.id == roomId then room = r; break end end
         if not room then return end
 
+        local list = {}
+        local function isMine()
+            local s = NexHotels_GetState and NexHotels_GetState() or {}
+            local mine = s.rentals and s.rentals[hotelId]
+            return mine and mine.roomId == roomId
+        end
+
         local function add(coord, size, name, label, icon, fire)
             if not coord then return end
-            interiorZoneIds[#interiorZoneIds + 1] = addBox(coord, size, {
+            list[#list + 1] = addBox(coord, size, {
                 {
                     name = name, label = label, icon = icon, distance = 1.6,
+                    canInteract = isMine,
                     onSelect = fire,
                 },
             })
@@ -171,58 +190,52 @@ CreateThread(function()
             'Minibar', 'fa-solid fa-mug-hot',
             function() TriggerEvent('nex_hotels:internal:openMinibar', hotel.id, room.id) end)
 
-        -- Leave point at the interior spawn — gated by the cooldown so it
-        -- doesn't fire on the same E-press that brought the player in.
-        if room.interior then
-            interiorZoneIds[#interiorZoneIds + 1] = addBox(
-                room.interior, vec3(1.4, 1.4, 2.4), {
-                    {
-                        name = ('nex_hotel_leave_%d_%d'):format(hotel.id, room.id),
-                        label = 'Leave Room',
-                        icon = 'fa-solid fa-door-closed',
-                        distance = 1.6,
-                        canInteract = function()
-                            local s = NexHotels_GetState and NexHotels_GetState() or {}
-                            return s.insideRoom
-                               and s.insideRoom.hotelId == hotel.id
-                               and s.insideRoom.roomId == room.id
-                               and (GetGameTimer() - (s.enteredAt or 0)) > 2000
-                        end,
-                        onSelect = function()
-                            TriggerEvent('nex_hotels:internal:leaveRoom')
-                        end,
-                    },
-                })
+        interiorZoneIdsByHotel[hotelId] = list
+    end
+
+    --- Reconcile: ensure interior zones are registered for every rental.
+    local function refreshAllInterior()
+        local s = NexHotels_GetState and NexHotels_GetState() or {}
+        local mine = s.rentals or {}
+        -- Drop stale ones
+        for hotelId in pairs(interiorZoneIdsByHotel) do
+            if not mine[hotelId] then clearInteriorFor(hotelId) end
+        end
+        -- Add / refresh active ones
+        for hotelId, r in pairs(mine) do
+            buildInteriorFor(hotelId, r.roomId)
         end
     end
 
     -- ─── wire to game events ────────────────────────────────
     AddEventHandler('nex_hotels:client:sync', function(data)
         rebuildWorldZones(data or _G.__nex_hotels_snapshot or {})
-        refreshMyRoomZone()  -- room coords might have changed
+        refreshAllMyRoomZones()
+        refreshAllInterior()  -- room.storage/safe/clothing/minibar coords might have changed
     end)
 
-    -- Setup / teardown for the renter's own door zone
-    RegisterNetEvent('nex_hotels:client:setRental',     refreshMyRoomZone)
-    RegisterNetEvent('nex_hotels:client:clearRental',   clearMyRoomZone)
-    RegisterNetEvent('nex_hotels:client:exitToHallway', refreshMyRoomZone)
-
-    AddEventHandler('nex_hotels:client:enterRoomZones', function(hotelId, roomId)
-        rebuildInteriorZones(hotelId, roomId)
+    RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, _)
+        addMyRoomZoneFor(hotelId, roomId)
+        buildInteriorFor(hotelId, roomId)
     end)
-
-    AddEventHandler('nex_hotels:client:exitRoomZones', function()
-        clearZones(interiorZoneIds)
+    RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, _)
+        clearOneMyRoomZone(hotelId)
+        clearInteriorFor(hotelId)
+    end)
+    RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
+        clearAllMyRoomZones()
+        clearAllInterior()
     end)
 
     AddEventHandler('onResourceStop', function(resource)
         if resource ~= GetCurrentResourceName() then return end
         clearZones(worldZoneIds)
-        clearZones(interiorZoneIds)
-        clearMyRoomZone()
+        clearAllMyRoomZones()
+        clearAllInterior()
     end)
 
     -- Initial build using whatever snapshot already arrived
     rebuildWorldZones(_G.__nex_hotels_snapshot or {})
-    refreshMyRoomZone()
+    refreshAllMyRoomZones()
+    refreshAllInterior()
 end)

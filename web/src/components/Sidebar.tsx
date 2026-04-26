@@ -104,9 +104,6 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose }: Pro
           <FiPlus className="w-4 h-4" />
           Create Hotel
         </button>
-        <p className="text-[10px] text-nex-dim text-center pt-1 leading-relaxed">
-          Run <span className="font-mono text-nex-muted bg-nex-elevated px-1.5 py-0.5 rounded">/hotelimport</span> to seed from RiP-hotels
-        </p>
       </footer>
     </aside>
   );
