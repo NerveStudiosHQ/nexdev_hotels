@@ -131,12 +131,16 @@ RegisterNUICallback('updateRoom', function(data, cb)
     if data.floor_number~= nil then patch.floor_number= data.floor_number end
     if data.room_number ~= nil then patch.room_number = data.room_number end
     if data.range       ~= nil then patch.range       = data.range end
-    if data.set_entry    then patch.entry    = getPlayerCoords() end
-    if data.set_interior then patch.interior = getPlayerCoords() end
-    if data.set_storage  then patch.storage  = getPlayerCoords() end
-    if data.set_clothing then patch.clothing = getPlayerCoords() end
-    if data.set_safe     then patch.safe     = getPlayerCoords() end
-    if data.set_minibar  then patch.minibar  = getPlayerCoords() end
+    -- Coord objects come straight from the in-world position picker. Each is a
+    -- full {x, y, z, heading?} captured the moment the admin pressed E, NOT
+    -- their position at save-time (which would always be wherever the modal is
+    -- physically open, useless for setting a coord across the room).
+    if type(data.entry)    == 'table' then patch.entry    = data.entry end
+    if type(data.interior) == 'table' then patch.interior = data.interior end
+    if type(data.storage)  == 'table' then patch.storage  = data.storage end
+    if type(data.clothing) == 'table' then patch.clothing = data.clothing end
+    if type(data.safe)     == 'table' then patch.safe     = data.safe end
+    if type(data.minibar)  == 'table' then patch.minibar  = data.minibar end
     -- door_object is an array of model names (strings) and/or hash numbers.
     -- An empty array clears all doors; omitting leaves the existing list alone.
     if data.door_object ~= nil and type(data.door_object) == 'table' then
@@ -314,6 +318,63 @@ RegisterNUICallback('pickDoor', function(_, cb)
         if previousFocus then SetNuiFocus(true, true) end
         SendNUIMessage({ action = 'pickerDone', data = { door = picked or false } })
         cb({ ok = picked ~= nil, door = picked })
+    end)
+end)
+
+RegisterNUICallback('pickCoord', function(data, cb)
+    if not nuiOpen then cb({ ok = false }); return end
+    local label = (data and data.label) or 'this position'
+    local previousFocus = nuiOpen
+    SetNuiFocus(false, false)
+    SendNUIMessage({ action = 'pickerActive', data = { kind = 'coord' } })
+
+    CreateThread(function()
+        local deadline = GetGameTimer() + 60000
+        local picked, cancelled = nil, false
+
+        while GetGameTimer() < deadline and not cancelled and not picked do
+            -- Disable the controls our keys overlap with, so the player doesn't
+            -- accidentally enter a vehicle / fire a gun / cycle weapons mid-pick.
+            DisableControlAction(0, 38,  true)  -- INPUT_PICKUP   (E — confirm)
+            DisableControlAction(0, 24,  true)  -- INPUT_ATTACK
+            DisableControlAction(0, 25,  true)  -- INPUT_AIM
+            DisableControlAction(0, 75,  true)  -- INPUT_VEH_EXIT (F)
+            DisableControlAction(0, 23,  true)  -- INPUT_ENTER    (F)
+            DisableControlAction(0, 37,  true)  -- INPUT_SELECT_WEAPON
+
+            local ped = PlayerPedId()
+            local c = GetEntityCoords(ped)
+
+            -- Cyan ground marker at player's feet so they can see exactly what
+            -- the captured XYZ will be — good for fine-tuning placement.
+            DrawMarker(1,
+                c.x, c.y, c.z - 0.97,
+                0, 0, 0, 0, 0, 0,
+                0.6, 0.6, 0.4,
+                0, 220, 255, 120,
+                false, false, 2, false, nil, nil, false)
+
+            BeginTextCommandDisplayHelp('STRING')
+            AddTextComponentSubstringPlayerName(
+                ('~INPUT_PICKUP~ Capture %s     ~INPUT_FRONTEND_DELETE~ Cancel'):format(label)
+            )
+            EndTextCommandDisplayHelp(0, false, true, -1)
+
+            if IsDisabledControlJustPressed(0, 38) then
+                picked = {
+                    x = c.x, y = c.y, z = c.z,
+                    heading = GetEntityHeading(ped),
+                }
+            elseif IsControlJustPressed(0, 177) then  -- BACKSPACE
+                cancelled = true
+            end
+
+            Wait(0)
+        end
+
+        if previousFocus then SetNuiFocus(true, true) end
+        SendNUIMessage({ action = 'pickerDone', data = { coord = picked or false } })
+        cb({ ok = picked ~= nil, coord = picked })
     end)
 end)
 

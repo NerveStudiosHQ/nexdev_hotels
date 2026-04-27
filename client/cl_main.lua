@@ -554,38 +554,6 @@ local function openFloorMenu(hotel, elevator, currentStopId)
     lib.showContext('nex_hotels_elevator')
 end
 
--- ─── enter / exit room ──────────────────────────────────────
-
-local function enterRoom(hotel, room)
-    if not room.interior then
-        lib.notify({ description = 'This room has no interior set.', type = 'error' })
-        return
-    end
-    loadRoomIpls(hotel, room)
-
-    -- Wait for the requested IPLs to actually become active, capped so we never
-    -- block forever. The teleport() helper below also waits on interior/collision
-    -- at the destination as a second layer of safety.
-    if #loadedIpls > 0 then
-        local deadline = GetGameTimer() + 4000
-        while GetGameTimer() < deadline do
-            local allReady = true
-            for _, name in ipairs(loadedIpls) do
-                if not IsIplActive(name) then allReady = false; break end
-            end
-            if allReady then break end
-            Wait(50)
-        end
-    end
-
-    insideRoom = { hotelId = hotel.id, roomId = room.id }
-    teleport(room.interior)
-    -- Arm the leave prompt only after a short delay, so it doesn't fire instantly
-    -- on the same E-press that brought the player in.
-    enteredAt = GetGameTimer()
-    TriggerEvent('nex_hotels:client:enterRoomZones', hotel.id, room.id)
-end
-
 -- ─── interior interactions menu (storage/clothing/safe/minibar) ─
 
 local function openMinibar(hotel, room)
@@ -888,11 +856,6 @@ RegisterKeyMapping('togglehotellock', 'Toggle hotel room door lock', 'keyboard',
 
 AddEventHandler('nex_hotels:internal:openRent', function(hotelId)
     local h = findHotel(hotelId); if h then openRentMenu(h) end
-end)
-
-AddEventHandler('nex_hotels:internal:enterRoom', function(hotelId, roomId)
-    local h = findHotel(hotelId); local r = findRoom(h, roomId)
-    if h and r then enterRoom(h, r) end
 end)
 
 AddEventHandler('nex_hotels:internal:leaveRoom', function()

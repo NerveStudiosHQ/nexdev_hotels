@@ -3,8 +3,8 @@ import type { Hotel, Room, Vec3, Coords } from '../types';
 import { Modal } from './Modal';
 import { fetchNui } from '../utils/fetchNui';
 import {
-  FiNavigation, FiTrash2, FiMapPin, FiHome,
-  FiPackage, FiUser, FiLock, FiCoffee, FiKey, FiCrosshair, FiPlus,
+  FiNavigation, FiTrash2,
+  FiPackage, FiUser, FiLock, FiCoffee, FiKey, FiCrosshair, FiPlus, FiX,
 } from 'react-icons/fi';
 
 interface Props {
@@ -16,22 +16,21 @@ interface Props {
   onTeleportTo: (coords: { x: number; y: number; z: number; heading?: number }) => void;
 }
 
+type CoordField = 'storage' | 'clothing' | 'safe' | 'minibar';
+
 const fmt = (c?: Vec3 | Coords | null) =>
   c ? `${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}` : '— not set —';
 
 const COORD_FIELDS: Array<{
-  key: 'set_entry' | 'set_interior' | 'set_storage' | 'set_clothing' | 'set_safe' | 'set_minibar';
+  field: CoordField;
   label: string;
-  field: 'entry' | 'interior' | 'storage' | 'clothing' | 'safe' | 'minibar';
   icon: React.ReactNode;
   desc: string;
 }> = [
-  { key: 'set_entry',    label: 'Outside Entry',  field: 'entry',    icon: <FiMapPin  className="w-3.5 h-3.5" />, desc: 'Where the [E] Enter prompt shows' },
-  { key: 'set_interior', label: 'Interior Spawn', field: 'interior', icon: <FiHome    className="w-3.5 h-3.5" />, desc: 'Player teleports here on entry' },
-  { key: 'set_storage',  label: 'Storage',        field: 'storage',  icon: <FiPackage className="w-3.5 h-3.5" />, desc: 'ox_inventory stash zone' },
-  { key: 'set_clothing', label: 'Clothing',       field: 'clothing', icon: <FiUser    className="w-3.5 h-3.5" />, desc: 'Wardrobe (illenium-appearance)' },
-  { key: 'set_safe',     label: 'Safe',           field: 'safe',     icon: <FiLock    className="w-3.5 h-3.5" />, desc: 'Separate stash zone' },
-  { key: 'set_minibar',  label: 'Minibar',        field: 'minibar',  icon: <FiCoffee  className="w-3.5 h-3.5" />, desc: 'Minibar interaction point' },
+  { field: 'storage',  label: 'Storage',  icon: <FiPackage className="w-3.5 h-3.5" />, desc: 'ox_inventory stash zone' },
+  { field: 'clothing', label: 'Clothing', icon: <FiUser    className="w-3.5 h-3.5" />, desc: 'Wardrobe (illenium-appearance)' },
+  { field: 'safe',     label: 'Safe',     icon: <FiLock    className="w-3.5 h-3.5" />, desc: 'Separate stash zone' },
+  { field: 'minibar',  label: 'Minibar',  icon: <FiCoffee  className="w-3.5 h-3.5" />, desc: 'Minibar interaction point' },
 ];
 
 type DoorPos = { hash: number | string; x: number; y: number; z: number };
@@ -65,21 +64,28 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
   const [roomNum, setRoomNum] = useState(room.room_number);
   const [busy, setBusy] = useState(false);
 
-  // Doors: array of model names (strings) and/or hash numbers
+  // Doors: array of model names (strings) and/or hash numbers and/or {hash,x,y,z} captures
   const [doors, setDoors] = useState<DoorRef[]>(normalizeDoors(room.door_object));
   const [manualDoor, setManualDoor] = useState('');
-  const [picking, setPicking] = useState(false);
+  const [pickingDoor, setPickingDoor] = useState(false);
 
-  // Re-sync from server data when the room prop changes
+  // Pending coord captures from the in-world picker. Cleared whenever fresh
+  // server data lands for this room (after a successful save).
+  const [pending, setPending] = useState<Partial<Record<CoordField, Coords>>>({});
+  const [pickingField, setPickingField] = useState<CoordField | null>(null);
+
+  // Re-sync local state whenever the room prop changes (server pushed an update,
+  // or the admin opened a different room). Without this, edits on one room can
+  // leak across to the next one opened in the same modal lifetime.
   useEffect(() => {
+    setLabel(room.label);
+    setPrice(room.price);
+    setFloor(room.floor_number);
+    setRoomNum(room.room_number);
     setDoors(normalizeDoors(room.door_object));
-  }, [room.door_object]);
-
-  const [flags, setFlags] = useState({
-    set_entry: false, set_interior: false, set_storage: false,
-    set_clothing: false, set_safe: false, set_minibar: false,
-  });
-  const toggle = (k: keyof typeof flags) => setFlags({ ...flags, [k]: !flags[k] });
+    setPending({});
+  }, [room.id, room.label, room.price, room.floor_number, room.room_number,
+      room.door_object, room.storage, room.clothing, room.safe, room.minibar]);
 
   const addManualDoor = () => {
     const v = manualDoor.trim();
@@ -89,20 +95,41 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
   };
 
   const pickDoor = async () => {
-    if (picking) return;
-    setPicking(true);
+    if (pickingDoor) return;
+    setPickingDoor(true);
     try {
       const res = await fetchNui<{ ok: boolean; door?: DoorPos }>('pickDoor');
       if (res?.ok && isDoorPos(res.door)) {
         setDoors((prev) => [...prev, res.door!]);
       }
     } finally {
-      setPicking(false);
+      setPickingDoor(false);
     }
   };
 
   const removeDoor = (idx: number) => {
     setDoors(doors.filter((_, i) => i !== idx));
+  };
+
+  const pickCoord = async (field: CoordField, label: string) => {
+    if (pickingField) return;
+    setPickingField(field);
+    try {
+      const res = await fetchNui<{ ok: boolean; coord?: Coords }>('pickCoord', { label });
+      if (res?.ok && res.coord) {
+        setPending((prev) => ({ ...prev, [field]: res.coord! }));
+      }
+    } finally {
+      setPickingField(null);
+    }
+  };
+
+  const clearPending = (field: CoordField) => {
+    setPending((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   };
 
   const save = async () => {
@@ -112,9 +139,11 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
       label, price,
       floor_number: floor, room_number: roomNum,
       door_object: doors,  // empty array clears, otherwise overwrites
-      ...flags,
+      ...pending,          // entry/interior/storage/clothing/safe/minibar (only if picked)
     });
   };
+
+  const pendingCount = Object.keys(pending).length;
 
   return (
     <Modal
@@ -146,25 +175,36 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
         <h4 className="nex-section-header">World Coordinates</h4>
         <span className="text-[10px] text-nex-dim font-mono tabular-nums">
           {COORD_FIELDS.filter(({ field }) => (room as any)[field]).length} / {COORD_FIELDS.length} set
+          {pendingCount > 0 && (
+            <span className="ml-2 text-nex-bright">· {pendingCount} pending</span>
+          )}
         </span>
       </div>
       <p className="text-[11px] text-nex-muted mb-3 leading-relaxed">
-        Tick a coord to overwrite it with your <span className="text-nex-bright">current player position</span> when you save.
-        Use <FiNavigation className="inline w-3 h-3 mx-0.5 -mt-0.5" /> to teleport for a quick visual check.
+        Click <span className="text-nex-bright">Pick</span> to release the cursor and walk to the spot in-game,
+        then press <span className="text-nex-bright">E</span> to capture or <span className="text-nex-bright">BACKSPACE</span> to cancel.
+        Use <FiNavigation className="inline w-3 h-3 mx-0.5 -mt-0.5" /> to teleport to an existing coord for visual checks.
       </p>
 
       <div className="rounded-nex border border-nex-border bg-nex-card overflow-hidden divide-y divide-nex-border mb-6 shadow-card">
-        {COORD_FIELDS.map(({ key, label: l, field, icon, desc }) => {
-          const coords = (room as any)[field];
+        {COORD_FIELDS.map(({ field, label: l, icon, desc }) => {
+          const saved = (room as any)[field] as Coords | Vec3 | undefined;
+          const pendingCoord = pending[field];
           return (
             <CoordRow
-              key={key}
+              key={field}
               label={l} desc={desc}
               icon={icon}
-              coords={coords}
-              checked={flags[key]}
-              onToggle={() => toggle(key)}
-              onTeleport={coords ? () => onTeleportTo({ ...coords, heading: (coords as any).heading ?? 0 }) : undefined}
+              saved={saved}
+              pending={pendingCoord}
+              picking={pickingField === field}
+              disabled={pickingField !== null && pickingField !== field}
+              onPick={() => pickCoord(field, l)}
+              onClearPending={() => clearPending(field)}
+              onTeleport={() => {
+                const target = pendingCoord ?? saved;
+                if (target) onTeleportTo({ ...target, heading: (target as any).heading ?? 0 });
+              }}
             />
           );
         })}
@@ -218,15 +258,15 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
           value={manualDoor}
           onChange={(e) => setManualDoor(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addManualDoor()}
-          placeholder="Door model name (e.g. johanni_opium_door01)"
+          placeholder="Door model name (e.g. v_ilev_hd_door)"
           className="nex-input flex-1 font-mono text-[12px]"
         />
         <button onClick={addManualDoor} disabled={!manualDoor.trim()} className="nex-btn">
           <FiPlus className="w-3.5 h-3.5" /> Add
         </button>
-        <button onClick={pickDoor} disabled={picking} className="nex-btn-primary">
+        <button onClick={pickDoor} disabled={pickingDoor} className="nex-btn-primary">
           <FiCrosshair className="w-3.5 h-3.5" />
-          {picking ? 'Aiming…' : 'Pick in-game'}
+          {pickingDoor ? 'Aiming…' : 'Pick in-game'}
         </button>
       </div>
 
@@ -236,37 +276,47 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
         </button>
         <div className="flex gap-2">
           <button className="nex-btn" onClick={onClose}>Cancel</button>
-          <button className="nex-btn-primary" onClick={save} disabled={busy}>Save Changes</button>
+          <button className="nex-btn-primary" onClick={save} disabled={busy}>
+            Save Changes{pendingCount > 0 && ` (${pendingCount})`}
+          </button>
         </div>
       </div>
     </Modal>
   );
 }
 
-function CoordRow({ label, desc, icon, coords, checked, onToggle, onTeleport }: {
+function CoordRow({
+  label, desc, icon, saved, pending, picking, disabled,
+  onPick, onClearPending, onTeleport,
+}: {
   label: string;
   desc: string;
   icon: React.ReactNode;
-  coords?: Vec3 | Coords | null;
-  checked: boolean;
-  onToggle: () => void;
-  onTeleport?: () => void;
+  saved?: Vec3 | Coords | null;
+  pending?: Coords;
+  picking: boolean;
+  disabled: boolean;
+  onPick: () => void;
+  onClearPending: () => void;
+  onTeleport: () => void;
 }) {
-  const has = !!coords;
+  const has = !!saved;
+  const hasPending = !!pending;
+
   return (
-    <label
+    <div
       className={[
-        'flex items-center gap-3 px-3.5 py-2.5 transition-colors cursor-pointer',
-        checked ? 'bg-white/5' : 'hover:bg-white/[0.02]',
+        'flex items-center gap-3 px-3.5 py-2.5 transition-colors',
+        hasPending ? 'bg-white/[0.06]' : '',
       ].join(' ')}
     >
-      <input type="checkbox" checked={checked} onChange={onToggle} />
-
       <span className={[
-        'inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors',
-        has
-          ? 'bg-white/10 text-nex-bright border-white/15'
-          : 'bg-nex-elevated text-nex-dim border-nex-border',
+        'inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors shrink-0',
+        hasPending
+          ? 'bg-white text-black border-white'
+          : has
+            ? 'bg-white/10 text-nex-bright border-white/15'
+            : 'bg-nex-elevated text-nex-dim border-nex-border',
       ].join(' ')}>
         {icon}
       </span>
@@ -276,21 +326,57 @@ function CoordRow({ label, desc, icon, coords, checked, onToggle, onTeleport }: 
           <span className="text-[13px] text-nex-bright font-medium tracking-tight">{label}</span>
           <span className="text-[10px] text-nex-muted truncate">{desc}</span>
         </div>
-        <div className={`font-mono text-[11px] tabular-nums truncate ${has ? 'text-nex-subtle' : 'text-nex-dim italic'}`}>
-          {fmt(coords)}
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <span className={`font-mono text-[11px] tabular-nums truncate ${has ? 'text-nex-subtle' : 'text-nex-dim italic'}`}>
+            {fmt(saved)}
+          </span>
+          {hasPending && (
+            <>
+              <span className="text-[10px] text-nex-muted">→</span>
+              <span className="font-mono text-[11px] tabular-nums text-nex-bright">
+                {fmt(pending)}
+              </span>
+              <span className="text-[9px] uppercase tracking-wider text-black bg-white px-1.5 py-px rounded font-bold">
+                pending save
+              </span>
+              <button
+                type="button"
+                onClick={onClearPending}
+                className="text-[10px] text-nex-muted hover:text-nex-danger inline-flex items-center gap-0.5"
+                title="Discard this pending pick"
+              >
+                <FiX className="w-3 h-3" /> discard
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {onTeleport && (
-        <button
-          type="button"
-          onClick={(e) => { e.preventDefault(); onTeleport(); }}
-          className="nex-btn-ghost p-1.5"
-          title="Teleport here"
-        >
-          <FiNavigation className="w-3.5 h-3.5" />
-        </button>
-      )}
-    </label>
+      <button
+        type="button"
+        onClick={onTeleport}
+        disabled={!has && !hasPending}
+        className="nex-btn-ghost p-1.5 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+        title={hasPending ? 'Teleport to pending coord' : 'Teleport to saved coord'}
+      >
+        <FiNavigation className="w-3.5 h-3.5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={onPick}
+        disabled={picking || disabled}
+        className={[
+          'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors',
+          picking
+            ? 'bg-white text-black border-white animate-pulse'
+            : 'bg-white/5 hover:bg-white/15 text-nex-bright border-white/15 disabled:opacity-30 disabled:cursor-not-allowed',
+        ].join(' ')}
+        title="Walk to position in-game, press E to capture"
+      >
+        <FiCrosshair className="w-3 h-3" />
+        {picking ? 'Walk + press E…' : 'Pick'}
+      </button>
+    </div>
   );
 }

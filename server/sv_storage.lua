@@ -354,6 +354,25 @@ function UpdateRoom(hotelId, roomId, d)
     local safe     = d.safe     or r.safe     or { x = nil, y = nil, z = nil }
     local minibar  = d.minibar  or r.minibar  or { x = nil, y = nil, z = nil }
 
+    -- Auto-derive `entry` from the first positioned door whenever the door list
+    -- is being updated. The entry coord drives the per-renter GPS blip + cone
+    -- marker, so this keeps the in-world indicator pointing at the actual door
+    -- without forcing the admin to set it as a separate field.
+    if d.door_object and type(d.door_object) == 'table' then
+        local first
+        if d.door_object[1] ~= nil then
+            first = d.door_object[1]
+        elseif d.door_object.x and d.door_object.y and d.door_object.z then
+            first = d.door_object
+        end
+        if type(first) == 'table' and first.x and first.y and first.z then
+            entry = {
+                x = first.x, y = first.y, z = first.z,
+                heading = entry.heading or 0.0,
+            }
+        end
+    end
+
     MySQL.update.await([[
         UPDATE nex_hotel_rooms SET
             label = COALESCE(?, label),

@@ -541,7 +541,6 @@ function RoomCell({ room, onClick }: { room: Room; onClick: () => void }) {
       </div>
       <div className="font-mono text-[10px] text-nex-muted truncate mb-2.5">{fmt(room.entry)}</div>
       <div className="flex items-center gap-1.5 text-nex-dim">
-        <Pip enabled={!!room.interior} icon={<FiHome    className="w-3 h-3" />} title="Interior set" />
         <Pip enabled={!!room.storage}  icon={<FiPackage className="w-3 h-3" />} title="Storage" />
         <Pip enabled={!!room.clothing} icon={<FiUser    className="w-3 h-3" />} title="Clothing" />
         <Pip enabled={!!room.safe}     icon={<FiLock    className="w-3 h-3" />} title="Safe" />
