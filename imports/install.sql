@@ -8,6 +8,7 @@
 --   └── nex_hotel_elevators      (FK -> nex_hotels)
 --        └── nex_hotel_elevator_stops (FK -> nex_hotel_elevators)
 --   └── nex_hotel_rentals        (FK -> nex_hotels + nex_hotel_rooms)
+--       └── nex_hotel_room_keys  (FK -> nex_hotel_rentals)
 
 CREATE TABLE IF NOT EXISTS `nex_hotels` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -93,4 +94,16 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
     UNIQUE KEY `uniq_owner_per_hotel` (`hotel_id`, `owner_identifier`),
     CONSTRAINT `fk_rent_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nex_hotels` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_rent_room`  FOREIGN KEY (`room_id`)  REFERENCES `nex_hotel_rooms` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
+    `hotel_id` INT UNSIGNED NOT NULL,
+    `room_id` INT UNSIGNED NOT NULL,
+    `holder_identifier` VARCHAR(96) NOT NULL,
+    `holder_name` VARCHAR(96) NULL,
+    `granted_by` VARCHAR(96) NOT NULL,
+    `granted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`hotel_id`, `room_id`, `holder_identifier`),
+    UNIQUE KEY `uniq_holder_per_hotel` (`hotel_id`, `holder_identifier`),
+    CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nex_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

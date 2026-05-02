@@ -12,6 +12,7 @@ local blips = {}             -- [hotelId] = blip handle (hotel map blips)
 local peds  = {}             -- [hotelId] = ped handle
 -- A character can have one rental per hotel and rent at multiple hotels at once.
 local myRentals = {}         -- [hotelId] = { roomId, expiresAt }
+local myKeys = {}            -- [hotelId] = { roomId, expiresAt } granted by a renter
 local rentalBlips = {}       -- [hotelId] = blip handle (private GPS marker per rented hotel)
 local doorInteracted = {}    -- [hotelId] = true once the renter has touched their door
                               --             (suppresses GPS blip + cone marker after that)
@@ -43,6 +44,13 @@ end
 local function findRoom(hotel, id)
     if not hotel then return nil end
     for _, r in ipairs(hotel.rooms) do if r.id == id then return r end end
+end
+
+local function buildRoomAccess()
+    local access = {}
+    for hotelId, r in pairs(myKeys) do access[hotelId] = r end
+    for hotelId, r in pairs(myRentals) do access[hotelId] = r end
+    return access
 end
 
 --- Returns the visual CENTER of a door entity using its bounding box.
@@ -367,6 +375,25 @@ RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, expire
     end
 end)
 
+RegisterNetEvent('nex_hotels:client:setKey', function(hotelId, roomId, expiresAt)
+    myKeys[hotelId] = { roomId = roomId, expiresAt = expiresAt }
+end)
+
+RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, exitCoords)
+    myKeys[hotelId] = nil
+    if insideRoom and insideRoom.hotelId == hotelId and not myRentals[hotelId] then
+        insideRoom = nil
+        enteredAt = 0
+        TriggerEvent('nex_hotels:client:exitRoomZones')
+        if exitCoords then teleport(exitCoords) end
+        unloadRoomIpls()
+    end
+end)
+
+RegisterNetEvent('nex_hotels:client:clearAllKeys', function()
+    myKeys = {}
+end)
+
 RegisterNetEvent('nex_hotels:client:occupancy', function(data)
     occupancy = data or {}
     if rentOpen and rentHotelId then
@@ -387,6 +414,7 @@ end)
 RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, exitCoords)
     -- Remove this specific hotel's rental.
     myRentals[hotelId] = nil
+    myKeys[hotelId] = nil
     doorInteracted[hotelId] = nil
     clearRentalBlipFor(hotelId)
 
@@ -403,6 +431,7 @@ end)
 -- Sweep all rentals (character switch / detach).
 RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
     myRentals = {}
+    myKeys = {}
     doorInteracted = {}
     insideRoom = nil
     enteredAt = 0
@@ -516,6 +545,34 @@ RegisterNUICallback('rentCheckout', function(_, cb)
     cb({ ok = true })
 end)
 
+RegisterNUICallback('rentManageKeys', function(_, cb)
+    if not rentHotelId or not myRentals[rentHotelId] then
+        cb({ ok = false, message = 'Only the room renter can manage keys.' })
+        return
+    end
+    local keys = lib.callback.await('nex_hotels:server:listKeys', false, rentHotelId)
+    cb({ ok = keys ~= false, keys = keys or {}, message = keys == false and 'Could not load room keys.' or nil })
+end)
+
+RegisterNUICallback('rentGiveKey', function(data, cb)
+    if not rentHotelId then
+        cb({ ok = false, message = 'No hotel selected.' })
+        return
+    end
+    local playerId = data and tonumber(data.playerId)
+    local result = lib.callback.await('nex_hotels:server:giveKeyById', false, rentHotelId, playerId)
+    cb(result or { ok = false, message = 'Could not give that key.' })
+end)
+
+RegisterNUICallback('rentRemoveKey', function(data, cb)
+    if not rentHotelId then
+        cb({ ok = false, message = 'No hotel selected.' })
+        return
+    end
+    local result = lib.callback.await('nex_hotels:server:removeKeyByIdentifier', false, rentHotelId, data and data.identifier)
+    cb(result or { ok = false, message = 'Could not remove that key.' })
+end)
+
 RegisterNUICallback('rentRecovery', function(_, cb)
     -- Open the player's recovery locker (items recovered from past rentals).
     local sid = lib.callback.await('nex_hotels:server:openRecovery', false)
@@ -528,6 +585,12 @@ RegisterNUICallback('rentRecovery', function(_, cb)
     end
     cb({ ok = true })
 end)
+
+RegisterCommand('hotelkeys', function()
+    if not rentOpen then
+        lib.notify({ description = 'Open the hotel front desk to manage keys.', type = 'error' })
+    end
+end, false)
 
 -- ─── elevator: floor menu ───────────────────────────────────
 
@@ -621,7 +684,7 @@ CreateThread(function()
             -- Renter-only in-room interactions (storage / safe / clothing / minibar).
             -- Always active for any room you currently rent, gated by proximity.
             -- Doors are handled separately by the keycap [E] indicator.
-            for hotelId, r in pairs(myRentals) do
+            for hotelId, r in pairs(buildRoomAccess()) do
                 local hotel = findHotel(hotelId)
                 local room  = findRoom(hotel, r.roomId)
                 if hotel and room then
@@ -709,12 +772,13 @@ CreateThread(function()
         local sleep = 250
         local payload  -- non-nil = push to NUI this frame
 
-        if next(myRentals) then
+        local access = buildRoomAccess()
+        if next(access) then
             local pcoords = GetEntityCoords(PlayerPedId())
             local pressed = IsControlJustReleased(0, 38)
             local closestD2, closestHotelId, closestInd, closestLocked
 
-            for hotelId, r in pairs(myRentals) do
+            for hotelId, r in pairs(access) do
                 local hotel = findHotel(hotelId)
                 local room  = findRoom(hotel, r.roomId)
                 if hotel and room then
@@ -815,7 +879,8 @@ end)
 -- ─── Lock toggle (renter only — server validates) ──────────
 -- Toggles the lock on the rented room the player is closest to (or currently inside).
 RegisterCommand('togglehotellock', function()
-    if not next(myRentals) then
+    local access = buildRoomAccess()
+    if not next(access) then
         lib.notify({ description = 'You don\'t have a rented room.', type = 'error' })
         return
     end
@@ -823,12 +888,12 @@ RegisterCommand('togglehotellock', function()
     -- If player is inside one of their rooms, toggle that. Otherwise pick the
     -- nearest rented room's outside door.
     local targetHotelId
-    if insideRoom and myRentals[insideRoom.hotelId] then
+    if insideRoom and access[insideRoom.hotelId] then
         targetHotelId = insideRoom.hotelId
     else
         local pcoords = GetEntityCoords(PlayerPedId())
         local bestDist
-        for hotelId, r in pairs(myRentals) do
+        for hotelId, r in pairs(access) do
             local hotel = findHotel(hotelId); local room = findRoom(hotel, r.roomId)
             if room and room.entry then
                 local dx = pcoords.x - room.entry.x
@@ -888,7 +953,7 @@ end)
 -- Public read access for cl_target (it can't see the file-locals).
 -- `rentals` is the per-hotel map; `rental` is kept for legacy single-rental code paths.
 function NexHotels_GetState()
-    return { rentals = myRentals, insideRoom = insideRoom, enteredAt = enteredAt }
+    return { rentals = myRentals, keys = myKeys, access = buildRoomAccess(), insideRoom = insideRoom, enteredAt = enteredAt }
 end
 
 -- ─── debug markers ───────────────────────────────────────────

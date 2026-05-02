@@ -57,6 +57,20 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
     CONSTRAINT `fk_rent_room`  FOREIGN KEY (`room_id`)  REFERENCES `nex_hotel_rooms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Room keys granted by renters. Keys are tied to the active rental, so checkout,
+-- expiry, and room/hotel deletion remove them automatically in the DB.
+CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
+    `hotel_id` INT UNSIGNED NOT NULL,
+    `room_id` INT UNSIGNED NOT NULL,
+    `holder_identifier` VARCHAR(96) NOT NULL,
+    `holder_name` VARCHAR(96) NULL,
+    `granted_by` VARCHAR(96) NOT NULL,
+    `granted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`hotel_id`, `room_id`, `holder_identifier`),
+    UNIQUE KEY `uniq_holder_per_hotel` (`hotel_id`, `holder_identifier`),
+    CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nex_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Elevator tables (added in v0.3) — CREATE IF NOT EXISTS is idempotent.
 CREATE TABLE IF NOT EXISTS `nex_hotel_elevators` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

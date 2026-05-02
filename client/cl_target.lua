@@ -113,7 +113,7 @@ CreateThread(function()
     --- Reconcile: ensure exactly one zone per rented hotel.
     local function refreshAllMyRoomZones()
         local s = NexHotels_GetState and NexHotels_GetState() or {}
-        local mine = s.rentals or {}
+        local mine = s.access or s.rentals or {}
         -- Drop stale zones (rented elsewhere, then rental ended)
         for hotelId in pairs(myRoomZoneIds) do
             if not mine[hotelId] then clearOneMyRoomZone(hotelId) end
@@ -155,7 +155,7 @@ CreateThread(function()
         local list = {}
         local function isMine()
             local s = NexHotels_GetState and NexHotels_GetState() or {}
-            local mine = s.rentals and s.rentals[hotelId]
+            local mine = s.access and s.access[hotelId]
             return mine and mine.roomId == roomId
         end
 
@@ -196,7 +196,7 @@ CreateThread(function()
     --- Reconcile: ensure interior zones are registered for every rental.
     local function refreshAllInterior()
         local s = NexHotels_GetState and NexHotels_GetState() or {}
-        local mine = s.rentals or {}
+        local mine = s.access or s.rentals or {}
         -- Drop stale ones
         for hotelId in pairs(interiorZoneIdsByHotel) do
             if not mine[hotelId] then clearInteriorFor(hotelId) end
@@ -218,11 +218,23 @@ CreateThread(function()
         addMyRoomZoneFor(hotelId, roomId)
         buildInteriorFor(hotelId, roomId)
     end)
+    RegisterNetEvent('nex_hotels:client:setKey', function(hotelId, roomId, _)
+        addMyRoomZoneFor(hotelId, roomId)
+        buildInteriorFor(hotelId, roomId)
+    end)
     RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, _)
         clearOneMyRoomZone(hotelId)
         clearInteriorFor(hotelId)
     end)
+    RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId)
+        clearOneMyRoomZone(hotelId)
+        clearInteriorFor(hotelId)
+    end)
     RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
+        clearAllMyRoomZones()
+        clearAllInterior()
+    end)
+    RegisterNetEvent('nex_hotels:client:clearAllKeys', function()
         clearAllMyRoomZones()
         clearAllInterior()
     end)
