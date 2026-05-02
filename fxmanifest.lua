@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nex_hotels'
 author 'NEX Development | Donk'
-version '1.0.0'
+version '1.0.1'
 description 'Hotel system with in-game admin setup | Multi-Framework'
 
 shared_scripts {
@@ -38,5 +38,7 @@ dependencies {
 }
 
 escrow_ignore {
-    'config.lua'
+    'config.lua',
+    'bridge/framework.lua',
+    'bridge/sv_framework.lua',
 }
