@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Hotel } from './types';
+import type { Hotel, PanelMode } from './types';
 import { useNuiEvent } from './utils/useNuiEvent';
 import { fetchNui } from './utils/fetchNui';
 import { isEnvBrowser } from './utils/misc';
@@ -64,6 +64,9 @@ export default function App() {
   const [editingRoomId, setEditingRoomId] = useState<number | null>(null);
   const [showCreateHotel, setShowCreateHotel] = useState(false);
   const [showCreateRoom, setShowCreateRoom] = useState(false);
+  // Whether the panel is the full /hoteladmin or the restricted /myhotel view.
+  // Server pushes this in the 'open' message; defaults to admin for backward compat.
+  const [mode, setMode] = useState<PanelMode>('admin');
   const [confirmState, setConfirmState] = useState<{
     title: string; message: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void;
   } | null>(null);
@@ -116,9 +119,11 @@ export default function App() {
     rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
   } | null>(null);
 
-  useNuiEvent<{ hotels: Hotel[]; config?: typeof features }>('open', (data) => {
+  useNuiEvent<{ hotels: Hotel[]; config?: typeof features; mode?: PanelMode }>('open', (data) => {
     setHotels(data?.hotels ?? []);
     if (data?.config) setFeatures((prev) => ({ ...prev, ...data.config }));
+    setMode(data?.mode === 'owner' ? 'owner' : 'admin');
+    setSelectedId((data?.hotels ?? [])[0]?.id ?? null);
     setOpen(true);
   });
   useNuiEvent<typeof features>('config', (data) => {
@@ -184,6 +189,7 @@ export default function App() {
       hotel={rentState.hotel}
       occupancy={rentState.occupancy}
       rental={rentState.rental}
+      ownershipEnabled={features.hotelOwnership}
       onClose={async () => {
         setRentState(null);
         await fetchNui('rentClose');
@@ -271,6 +277,7 @@ export default function App() {
           onSelect={setSelectedId}
           onCreate={() => setShowCreateHotel(true)}
           onClose={close}
+          mode={mode}
         />
 
         <div className="flex-1 overflow-hidden bg-nex-surface/40">
@@ -278,6 +285,7 @@ export default function App() {
             <HotelDetail
               hotel={selected}
               features={features}
+              mode={mode}
               onAddRoom={() => setShowCreateRoom(true)}
               onEditRoom={setEditingRoomId}
               onAskConfirm={askConfirm}
@@ -285,7 +293,7 @@ export default function App() {
               onDeleted={() => setSelectedId(null)}
             />
           ) : (
-            <EmptyState />
+            <EmptyState mode={mode} />
           )}
         </div>
       </div>
@@ -357,7 +365,7 @@ function PickerHUD() {
   );
 }
 
-function EmptyState() {
+function EmptyState({ mode }: { mode: PanelMode }) {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="text-center max-w-xs">
@@ -366,8 +374,9 @@ function EmptyState() {
         </div>
         <h3 className="text-base font-semibold text-nex-bright">Select a hotel</h3>
         <p className="text-xs text-nex-muted mt-1.5 leading-relaxed">
-          Pick one from the sidebar to manage its rooms,<br />
-          or create a new hotel from scratch.
+          {mode === 'owner'
+            ? <>Pick one of your hotels from the sidebar<br />to manage its rooms.</>
+            : <>Pick one from the sidebar to manage its rooms,<br />or create a new hotel from scratch.</>}
         </p>
       </div>
     </div>

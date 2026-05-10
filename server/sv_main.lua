@@ -540,6 +540,22 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
     setLockState(hotelId, roomId, true)
     broadcastDoorLocks()
 
+    -- Owner payout: when the hotel is owned, route the rent into the job's
+    -- society account (or the owner's bank if the framework has no society
+    -- system). Best-effort — failure is logged, but the renter still gets
+    -- their room. Off when ownership feature is disabled or hotel is unowned.
+    if Config.HotelOwnership and hotel.owner_identifier and hotel.owner_identifier ~= '' then
+        local ok, channel = BridgeServer.DepositToOwner(
+            hotel.owner_identifier, hotel.job_name, total, 'nex_hotels:rent'
+        )
+        if not ok then
+            print(('[nex_hotels] Rent payout missed: hotel #%d, owner=%s, job=%s, $%d (no society system + owner offline)')
+                :format(hotelId, tostring(hotel.owner_identifier), tostring(hotel.job_name), total))
+        elseif Config.Debug then
+            print(('[nex_hotels] Rent payout: hotel #%d $%d → %s'):format(hotelId, total, channel))
+        end
+    end
+
     TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, roomId, expiresUnix)
     TriggerClientEvent('nex_hotels:client:notify', source,
         ('Rented for %d day(s) — $%d. Walk to your room and press [E] to enter.'):format(days, total), 'success')
@@ -588,6 +604,19 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, days)
     identifierRental[identifier][hotelId].expiresAt = newExpires
     if playerRental[source] and playerRental[source][hotelId] then
         playerRental[source][hotelId].expiresAt = newExpires
+    end
+
+    -- Mirror the rent-payout logic for extensions.
+    local hotelForPayout = GetHotel(hotelId)
+    if Config.HotelOwnership and hotelForPayout and hotelForPayout.owner_identifier
+        and hotelForPayout.owner_identifier ~= '' then
+        local ok = BridgeServer.DepositToOwner(
+            hotelForPayout.owner_identifier, hotelForPayout.job_name, total, 'nex_hotels:extend'
+        )
+        if not ok then
+            print(('[nex_hotels] Extension payout missed: hotel #%d, owner=%s, $%d')
+                :format(hotelId, tostring(hotelForPayout.owner_identifier), total))
+        end
     end
     if roomKeys[hotelId] and roomKeys[hotelId][r.roomId] then
         for holderIdentifier in pairs(roomKeys[hotelId][r.roomId]) do
@@ -908,9 +937,11 @@ AddEventHandler('QBCore:Server:OnPlayerUnload',    detachRental)
 AddEventHandler('esx:playerLoaded',                function(playerId) reattachRental(playerId) end)
 AddEventHandler('ox:playerLoaded',                 function(playerId) reattachRental(playerId) end)
 
--- ─── ADMIN ───────────────────────────────────────────────────
--- /hoteladmin is gated by lib.addCommand `restricted` below; the admin UI is
--- the only thing that triggers the admin events, so no per-event re-check.
+-- ─── ADMIN + OWNER ───────────────────────────────────────────
+-- /hoteladmin is gated by lib.addCommand `restricted` below.
+-- /myhotel is open to anyone — server-side filters to only manageable hotels.
+-- Per-event handlers re-check authority because owner-scoped events go through
+-- the same code path as admin-scoped ones (different gate, same write).
 
 local function adminAces()
     local list = {}
@@ -920,6 +951,46 @@ local function adminAces()
     return list
 end
 
+--- True when the player owns the hotel by identifier OR holds the hotel's
+--- locked job at boss grade. Admins are NOT auto-allowed here — admin code
+--- paths use IsAdmin() directly.
+local function isHotelManager(source, hotel)
+    if not hotel then return false end
+    if not Config.HotelOwnership then return false end
+    -- Owner identifier match
+    local identifier = BridgeServer.GetIdentifier(source)
+    if identifier and hotel.owner_identifier and hotel.owner_identifier == identifier then
+        return true
+    end
+    -- Job boss match (lets the owner delegate to staff at boss grade)
+    if hotel.job_name and hotel.job_name ~= '' then
+        if BridgeServer.IsBossOfJob(source, hotel.job_name) then return true end
+    end
+    return false
+end
+
+--- Returns true if the source can act on `hotelId` for an admin-or-manager
+--- action. `adminOnly` set to true skips the manager check (used for the
+--- handful of operations that are admin-only: createHotel, deleteHotel,
+--- assigning ownership, clearing ownership, setting job_name).
+local function CanActOnHotel(source, hotelId, adminOnly)
+    if BridgeServer.IsAdmin(source) then return true end
+    if adminOnly then return false end
+    return isHotelManager(source, GetHotel(hotelId))
+end
+
+--- Returns the list of hotels manageable by `source`. Admins get everything;
+--- managers get only the ones they own or boss the job for. Used by
+--- /myhotel and the owner-mode panel snapshot.
+local function manageableHotelsFor(source)
+    if BridgeServer.IsAdmin(source) then return SnapshotForClient() end
+    local out = {}
+    for _, h in ipairs(SnapshotForClient()) do
+        if isHotelManager(source, h) then out[#out + 1] = h end
+    end
+    return out
+end
+
 lib.addCommand('hoteladmin', {
     help = 'Open the hotel admin panel',
     restricted = adminAces(),
@@ -927,8 +998,25 @@ lib.addCommand('hoteladmin', {
     TriggerClientEvent('nex_hotels:client:openAdmin', source, SnapshotForClient())
 end)
 
+-- /myhotel — open the owner panel showing only hotels you can manage.
+lib.addCommand('myhotel', {
+    help = 'Open the hotel owner panel for hotels you own / boss',
+}, function(source)
+    if not Config.HotelOwnership then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel ownership is disabled on this server.', 'error')
+        return
+    end
+    local mine = manageableHotelsFor(source)
+    if #mine == 0 then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'You don\'t own or manage any hotels.', 'error')
+        return
+    end
+    TriggerClientEvent('nex_hotels:client:openOwner', source, mine)
+end)
+
 RegisterNetEvent('nex_hotels:server:admin:createHotel', function(data)
     local source = source
+    if not BridgeServer.IsAdmin(source) then return end
     if not data or not data.name or not data.entrance or not data.exit then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Invalid hotel data.', 'error'); return
     end
@@ -939,6 +1027,19 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:updateHotel', function(id, data)
     local source = source
+    if not CanActOnHotel(source, id, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
+    -- Owners can't relocate the front-desk entrance/exit (those are physical
+    -- world anchors set up by admins). Strip those keys from the patch when
+    -- the actor isn't an admin.
+    if not BridgeServer.IsAdmin(source) then
+        data = data or {}
+        data.entrance = nil; data.exit = nil
+        -- Owners also can't change the retail price — they bought it at the
+        -- listed price, the admin sets the resale value.
+        data.retail_price = nil
+    end
     if UpdateHotel(id, data or {}) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel updated.', 'success')
         broadcastSync()
@@ -949,6 +1050,7 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:deleteHotel', function(id)
     local source = source
+    if not BridgeServer.IsAdmin(source) then return end  -- admin-only; owners can't delete the building
     -- Snapshot the exit + per-room renters BEFORE deletion.
     local hotelBefore = GetHotel(id)
     local exitCoords = hotelBefore and hotelBefore.exit or nil
@@ -988,6 +1090,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:createRoom', function(hotelId, data)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     if not data or not data.label or not (data.entry or data.door) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Invalid room data.', 'error'); return
     end
@@ -1004,6 +1109,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:updateRoom', function(hotelId, roomId, data)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     if UpdateRoom(hotelId, roomId, data or {}) then
         -- (Re)register the room's stashes in case storage/safe coords were just set.
         -- ox_inventory:RegisterStash is idempotent — calling on an already-registered
@@ -1019,6 +1127,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:deleteRoom', function(hotelId, roomId)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     local prevIdentifier = rentals[hotelId] and rentals[hotelId][roomId] or nil
     if DeleteRoom(hotelId, roomId) then
         if prevIdentifier then
@@ -1048,6 +1159,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:createElevator', function(hotelId, name)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     local id = CreateElevator(hotelId, name)
     if id then
         TriggerClientEvent('nex_hotels:client:notify', source, ('Elevator "%s" created.'):format(name or 'Elevator'), 'success')
@@ -1059,6 +1173,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:updateElevator', function(hotelId, elevId, name)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     if UpdateElevator(hotelId, elevId, name) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Elevator updated.', 'success')
         broadcastSync()
@@ -1069,6 +1186,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:deleteElevator', function(hotelId, elevId)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     if DeleteElevator(hotelId, elevId) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Elevator deleted.', 'success')
         broadcastSync()
@@ -1079,6 +1199,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:createStop', function(hotelId, elevId, data)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     local id = CreateStop(hotelId, elevId, data)
     if id then
         TriggerClientEvent('nex_hotels:client:notify', source, ('Stop "%s" added.'):format(data.label or 'Floor'), 'success')
@@ -1090,6 +1213,9 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:updateStop', function(hotelId, elevId, stopId, data)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     if UpdateStop(hotelId, elevId, stopId, data or {}) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Stop updated.', 'success')
         broadcastSync()
@@ -1100,10 +1226,152 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:deleteStop', function(hotelId, elevId, stopId)
     local source = source
+    if not CanActOnHotel(source, hotelId, false) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+    end
     if DeleteStop(hotelId, elevId, stopId) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Stop deleted.', 'success')
         broadcastSync()
     else
         TriggerClientEvent('nex_hotels:client:notify', source, 'Stop not found.', 'error')
     end
+end)
+
+-- ─── Ownership: admin assignment ─────────────────────────────
+-- These are admin-only — owners can't reassign themselves out, change the
+-- locked job, or hand the building to someone else.
+
+--- Admin sets the job_name on a hotel WITHOUT assigning an owner. Required
+--- before the buy flow becomes available, so the locked job is decided by
+--- the server owner, not the buyer.
+RegisterNetEvent('nex_hotels:server:admin:setHotelJob', function(hotelId, jobName)
+    local source = source
+    if not BridgeServer.IsAdmin(source) then return end
+    hotelId = tonumber(hotelId)
+    if jobName == nil or jobName == '' then
+        if SetHotelJob(hotelId, nil) then
+            TriggerClientEvent('nex_hotels:client:notify', source, 'Job lock cleared.', 'success')
+            broadcastSync()
+        end
+        return
+    end
+    if not BridgeServer.JobExists(jobName) then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            ('Job "%s" not found in your framework.'):format(jobName), 'error')
+        return
+    end
+    if SetHotelJob(hotelId, jobName) then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            ('Hotel job-locked to "%s".'):format(jobName), 'success')
+        broadcastSync()
+    else
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error')
+    end
+end)
+
+--- Admin assigns `targetSource` (server ID) as the owner of a hotel without
+--- charging them. The hotel's current job_name (set via setHotelJob above) is
+--- the lock that will apply. If no job is set yet, the assignment fails with
+--- a clear error so the admin sets one first.
+RegisterNetEvent('nex_hotels:server:admin:assignOwner', function(hotelId, targetSource)
+    local source = source
+    if not BridgeServer.IsAdmin(source) then return end
+    targetSource = tonumber(targetSource)
+    local hotel = GetHotel(hotelId)
+    if not hotel then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error'); return
+    end
+    if not targetSource or not GetPlayerName(targetSource) then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Target player not online.', 'error'); return
+    end
+    if not hotel.job_name or hotel.job_name == '' then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            'Set a job lock on this hotel first.', 'error'); return
+    end
+    local identifier = BridgeServer.GetIdentifier(targetSource)
+    if not identifier then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            'Could not identify that player\'s character.', 'error'); return
+    end
+    local name = GetPlayerName(targetSource) or identifier
+    if SetHotelOwner(hotelId, identifier, name, hotel.job_name, nil) then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            ('Assigned "%s" as owner of %s.'):format(name, hotel.name), 'success')
+        TriggerClientEvent('nex_hotels:client:notify', targetSource,
+            ('You now own %s — use /myhotel to manage it.'):format(hotel.name), 'success')
+        broadcastSync()
+    end
+end)
+
+RegisterNetEvent('nex_hotels:server:admin:clearOwner', function(hotelId)
+    local source = source
+    if not BridgeServer.IsAdmin(source) then return end
+    local hotel = GetHotel(hotelId)
+    if not hotel then return end
+    local prevName = hotel.owner_name
+    if ClearHotelOwner(hotelId) then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            prevName and ('Removed "%s" from %s.'):format(prevName, hotel.name) or 'Ownership cleared.',
+            'success')
+        broadcastSync()
+    end
+end)
+
+-- ─── Ownership: in-game purchase from front desk ─────────────
+RegisterNetEvent('nex_hotels:server:owner:purchase', function(hotelId)
+    local source = source
+    if not Config.HotelOwnership then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel ownership is disabled.', 'error'); return
+    end
+    local hotel = GetHotel(hotelId)
+    if not hotel then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error'); return
+    end
+    if hotel.owner_identifier and hotel.owner_identifier ~= '' then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'This hotel already has an owner.', 'error'); return
+    end
+    if not hotel.job_name or hotel.job_name == '' then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            'This hotel isn\'t for sale yet — no job lock set.', 'error'); return
+    end
+    if not BridgeServer.JobExists(hotel.job_name) then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            ('Configured job "%s" missing — ask an admin.'):format(hotel.job_name), 'error'); return
+    end
+    local price = tonumber(hotel.retail_price) or 0
+    if price <= 0 then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            'This hotel doesn\'t have a retail price set.', 'error'); return
+    end
+    local identifier = BridgeServer.GetIdentifier(source)
+    if not identifier then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            'Could not identify your character.', 'error'); return
+    end
+
+    if not BridgeServer.ChargePlayer(source, price) then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            ('Not enough money — need $%d.'):format(price), 'error')
+        return
+    end
+
+    local name = GetPlayerName(source) or identifier
+    if not SetHotelOwner(hotelId, identifier, name, hotel.job_name, nil) then
+        BridgeServer.RefundPlayer(source, price)
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            'Could not record purchase — refunded.', 'error')
+        return
+    end
+
+    TriggerClientEvent('nex_hotels:client:notify', source,
+        ('You purchased %s for $%d. Use /myhotel to manage it.'):format(hotel.name, price), 'success')
+    print(('[nex_hotels] %s (%s) purchased hotel #%d "%s" for $%d (job: %s).')
+        :format(name, identifier, hotelId, hotel.name, price, hotel.job_name))
+    broadcastSync()
+end)
+
+--- Owner panel snapshot — only the hotels the source can manage.
+lib.callback.register('nex_hotels:server:owner:listMine', function(source)
+    if not Config.HotelOwnership then return {} end
+    return manageableHotelsFor(source)
 end)

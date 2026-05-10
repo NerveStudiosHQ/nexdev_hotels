@@ -30,8 +30,14 @@ CREATE TABLE IF NOT EXISTS `nex_hotels` (
     `ped` JSON NULL,
     `interior_type` VARCHAR(8) NULL,
     `interior_loading` JSON NULL,
+    `owner_identifier` VARCHAR(96) NULL,
+    `owner_name` VARCHAR(96) NULL,
+    `job_name` VARCHAR(64) NULL,
+    `purchased_at` DATETIME NULL,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uniq_name` (`name`)
+    UNIQUE KEY `uniq_name` (`name`),
+    KEY `idx_owner` (`owner_identifier`),
+    KEY `idx_job` (`job_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `nex_hotel_rooms` (

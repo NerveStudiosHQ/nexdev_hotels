@@ -3,13 +3,14 @@ import type { Hotel, Room } from '../types';
 import { fetchNui } from '../utils/fetchNui';
 import {
   FiX, FiHome, FiLock, FiCheck, FiPackage, FiUser, FiCoffee,
-  FiChevronLeft, FiChevronRight, FiLogOut, FiPlus, FiMinus, FiClock, FiArchive, FiKey,
+  FiChevronLeft, FiChevronRight, FiLogOut, FiPlus, FiMinus, FiClock, FiArchive, FiKey, FiShoppingCart,
 } from 'react-icons/fi';
 
 interface Props {
   hotel: Hotel;
   occupancy: number[];   // taken room IDs
   rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
+  ownershipEnabled: boolean;  // mirrors server's Config.HotelOwnership feature flag
   onClose: () => void;
   onAskConfirm: (
     title: string, message: string, onConfirm: () => void,
@@ -26,7 +27,7 @@ interface KeyEntry {
   online?: boolean;
 }
 
-export function RentScreen({ hotel, occupancy, rental, onClose, onAskConfirm }: Props) {
+export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose, onAskConfirm }: Props) {
   const occupiedSet = useMemo(() => new Set<number>(occupancy ?? []), [occupancy]);
   const isTaken = (id: number) => occupiedSet.has(id);
 
@@ -148,6 +149,24 @@ export function RentScreen({ hotel, occupancy, rental, onClose, onAskConfirm }: 
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              {/* Buy Hotel CTA — only shows when ownership is enabled, the hotel is
+                  unowned, has a retail_price, and an admin already set the job lock.
+                  Server re-validates everything; this is just discoverability. */}
+              {ownershipEnabled && !hotel.owner_identifier && hotel.retail_price > 0 && hotel.job_name && (
+                <button
+                  onClick={() => onAskConfirm(
+                    'Purchase Hotel',
+                    `Buy ${hotel.name} for $${hotel.retail_price.toLocaleString()}? You'll be the owner and any boss-grade ${hotel.job_name} employee will help manage rooms.`,
+                    () => { void fetchNui('rentBuyHotel'); },
+                    { confirmLabel: `Pay $${hotel.retail_price.toLocaleString()}` },
+                  )}
+                  className="nex-btn-primary text-[11px] py-1.5 px-2.5"
+                  title={`This hotel is for sale — locked to job "${hotel.job_name}"`}
+                >
+                  <FiShoppingCart className="w-3.5 h-3.5" />
+                  Buy ${hotel.retail_price.toLocaleString()}
+                </button>
+              )}
               <button
                 onClick={() => fetchNui('rentRecovery')}
                 className="nex-btn text-[11px] py-1.5 px-2.5"

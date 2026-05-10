@@ -40,10 +40,24 @@ Config.Rent = {
 
 -- ─── Hotel ownership ────────────────────────────────────────
 -- Optional feature: lets players purchase entire hotels for a `retail_price`
--- and earn passive rental income. Off by default — when disabled, the admin UI
--- hides the retail price field and no purchase flow is available. Flip to
--- `true`, restart the resource, and the Pricing section appears in the admin
--- panel along with the rest of the ownership UX (TODO: not yet wired up).
+-- and earn passive rental income via a job society account.
+--
+-- When ON:
+--   • Admin sets `retail_price` and a `job_name` (job lock) per hotel via /hoteladmin.
+--   • Players see a "Buy Hotel" CTA at the front desk; on purchase they become
+--     the owner_identifier and the hotel is locked to job_name.
+--   • Owner + anyone holding job_name at boss grade can use /myhotel to manage
+--     rooms, elevators, blip, ped, descriptions. They CANNOT relocate the
+--     building, change the retail price, or delete the hotel.
+--   • Rent + extension payments deposit into the job's society account
+--     (qb-banking / qb-management / esx_addonaccount) when available, else
+--     into the owner's personal bank if online.
+--   • The job MUST already exist in your framework — this script does not
+--     create jobs. Predefine each hotel's job_name in your qbox/qbcore/esx
+--     job config, then enter it in the admin panel's Ownership section.
+--
+-- When OFF: the Pricing section, Ownership section, and Buy CTA are all
+-- hidden, and any leftover ownership rows in the DB are ignored.
 Config.HotelOwnership = false
 
 -- ─── Minibar (ox_inventory shop) ─────────────────────────────

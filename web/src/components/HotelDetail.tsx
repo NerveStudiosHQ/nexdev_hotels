@@ -1,9 +1,9 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Hotel, Room, Elevator, ElevatorStop } from '../types';
+import type { Hotel, Room, Elevator, ElevatorStop, PanelMode } from '../types';
 import { fetchNui } from '../utils/fetchNui';
 import {
   FiEdit2, FiMapPin, FiTrash2, FiPlus, FiHome, FiLogOut, FiPackage,
-  FiUser, FiLock, FiCoffee, FiGrid, FiNavigation, FiArrowUp,
+  FiUser, FiLock, FiCoffee, FiGrid, FiNavigation, FiArrowUp, FiBriefcase,
 } from 'react-icons/fi';
 
 type AskConfirm = (
@@ -25,6 +25,7 @@ type Features = {
 interface Props {
   hotel: Hotel;
   features: Features;
+  mode: PanelMode;
   onAddRoom: () => void;
   onEditRoom: (id: number) => void;
   onAskConfirm: AskConfirm;
@@ -35,7 +36,8 @@ interface Props {
 const fmt = (c?: { x: number; y: number; z: number } | null) =>
   c ? `${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}` : '—';
 
-export function HotelDetail({ hotel, features, onAddRoom, onEditRoom, onAskConfirm, onAskPrompt, onDeleted }: Props) {
+export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAskConfirm, onAskPrompt, onDeleted }: Props) {
+  const isOwner = mode === 'owner';
   const [tab, setTab] = useState<'details' | 'rooms' | 'elevators'>('details');
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(hotel.name);
@@ -94,17 +96,31 @@ export function HotelDetail({ hotel, features, onAddRoom, onEditRoom, onAskConfi
               <Sep />
               <span className="font-mono">${hotel.retail_price.toLocaleString()}</span>
             </>)}
+            {features.hotelOwnership && hotel.owner_name && (<>
+              <Sep />
+              <span className="inline-flex items-center gap-1 text-nex-bright">
+                <FiUser className="w-3 h-3" /> {hotel.owner_name}
+              </span>
+            </>)}
+            {features.hotelOwnership && hotel.job_name && (<>
+              <Sep />
+              <span className="inline-flex items-center gap-1 uppercase tracking-[0.08em] text-nex-accent-soft font-semibold">
+                <FiBriefcase className="w-3 h-3" /> {hotel.job_name}
+              </span>
+            </>)}
           </div>
         </div>
-        <button onClick={requestDelete} className="nex-btn-danger">
-          <FiTrash2 className="w-3.5 h-3.5" /> Delete
-        </button>
+        {!isOwner && (
+          <button onClick={requestDelete} className="nex-btn-danger">
+            <FiTrash2 className="w-3.5 h-3.5" /> Delete
+          </button>
+        )}
       </header>
 
       <Tabs tab={tab} onChange={setTab} roomsCount={hotel.rooms.length} elevatorsCount={hotel.elevators.length} />
 
       <div className="flex-1 overflow-y-auto p-7 animate-fade-in" key={tab}>
-        {tab === 'details' && <DetailsTab hotel={hotel} features={features} />}
+        {tab === 'details' && <DetailsTab hotel={hotel} features={features} mode={mode} />}
         {tab === 'rooms'   && <RoomsTab hotel={hotel} onAdd={onAddRoom} onEdit={onEditRoom} />}
         {tab === 'elevators' && <ElevatorsTab hotel={hotel} onAskConfirm={onAskConfirm} onAskPrompt={onAskPrompt} />}
       </div>
@@ -179,7 +195,8 @@ const TabButton = forwardRef<HTMLButtonElement, {
 ));
 
 /* ─── Details Tab ───────────────────────────────────────────── */
-function DetailsTab({ hotel, features }: { hotel: Hotel; features: Features }) {
+function DetailsTab({ hotel, features, mode }: { hotel: Hotel; features: Features; mode: PanelMode }) {
+  const isAdmin = mode === 'admin';
   const setEntrance = () => fetchNui('updateHotel', { id: hotel.id, set_entrance: true });
   const setExit     = () => fetchNui('updateHotel', { id: hotel.id, set_exit: true });
   const teleport    = (c: any) => fetchNui('teleport', c);
@@ -187,22 +204,25 @@ function DetailsTab({ hotel, features }: { hotel: Hotel; features: Features }) {
 
   return (
     <div className="space-y-5 max-w-3xl animate-slide-up">
-      <Section title="Coordinates" subtitle="Where players enter the front desk and where they exit after checkout.">
-        <div className="grid grid-cols-2 divide-x divide-nex-border">
-          <CoordRow
-            label="Front Desk Entrance" coords={hotel.entrance}
-            icon={<FiMapPin className="w-3.5 h-3.5" />}
-            primary={{ label: 'Set to my position', onClick: setEntrance }}
-            secondaryClick={() => teleport(hotel.entrance)}
-          />
-          <CoordRow
-            label="Hotel Exit" coords={hotel.exit}
-            icon={<FiLogOut className="w-3.5 h-3.5" />}
-            primary={{ label: 'Set to my position', onClick: setExit }}
-            secondaryClick={() => teleport(hotel.exit)}
-          />
-        </div>
-      </Section>
+      {/* Coordinates: admin-only — owners can't relocate the physical building. */}
+      {isAdmin && (
+        <Section title="Coordinates" subtitle="Where players enter the front desk and where they exit after checkout.">
+          <div className="grid grid-cols-2 divide-x divide-nex-border">
+            <CoordRow
+              label="Front Desk Entrance" coords={hotel.entrance}
+              icon={<FiMapPin className="w-3.5 h-3.5" />}
+              primary={{ label: 'Set to my position', onClick: setEntrance }}
+              secondaryClick={() => teleport(hotel.entrance)}
+            />
+            <CoordRow
+              label="Hotel Exit" coords={hotel.exit}
+              icon={<FiLogOut className="w-3.5 h-3.5" />}
+              primary={{ label: 'Set to my position', onClick: setExit }}
+              secondaryClick={() => teleport(hotel.exit)}
+            />
+          </div>
+        </Section>
+      )}
 
       <Section title="Description" subtitle="Player-facing copy for the lobby & rooms.">
         <DescriptionEditor
@@ -222,14 +242,119 @@ function DetailsTab({ hotel, features }: { hotel: Hotel; features: Features }) {
         <PedEditor ped={hotel.ped ?? null} onSave={(payload) => update(payload)} />
       </Section>
 
-      <Section title={features.hotelOwnership ? 'Pricing & Interior' : 'Interior'}>
-        <div className={features.hotelOwnership ? 'grid grid-cols-2 divide-x divide-nex-border' : ''}>
-          {features.hotelOwnership && (
-            <PricingEditor retailPrice={hotel.retail_price} onSave={(retail_price) => update({ retail_price })} />
-          )}
-          <InteriorEditor type={hotel.interior_type ?? null} onSave={(interior_type) => update({ interior_type })} />
+      {isAdmin && (
+        <Section title={features.hotelOwnership ? 'Pricing & Interior' : 'Interior'}>
+          <div className={features.hotelOwnership ? 'grid grid-cols-2 divide-x divide-nex-border' : ''}>
+            {features.hotelOwnership && (
+              <PricingEditor retailPrice={hotel.retail_price} onSave={(retail_price) => update({ retail_price })} />
+            )}
+            <InteriorEditor type={hotel.interior_type ?? null} onSave={(interior_type) => update({ interior_type })} />
+          </div>
+        </Section>
+      )}
+
+      {/* Ownership: admin-only — assign owner, set job-lock, clear ownership. */}
+      {isAdmin && features.hotelOwnership && (
+        <Section title="Ownership" subtitle="Lock the hotel to a job code, then assign or clear an owner.">
+          <OwnershipEditor hotel={hotel} />
+        </Section>
+      )}
+    </div>
+  );
+}
+
+/* ─── Ownership editor (admin-only) ─────────────────────────── */
+function OwnershipEditor({ hotel }: { hotel: Hotel }) {
+  const [jobName, setJobName] = useState(hotel.job_name ?? '');
+  const [targetSource, setTargetSource] = useState('');
+
+  useEffect(() => { setJobName(hotel.job_name ?? ''); }, [hotel.job_name]);
+
+  const owned = !!hotel.owner_identifier;
+
+  const saveJob = () => {
+    void fetchNui('setHotelJob', { id: hotel.id, job_name: jobName.trim() });
+  };
+
+  const assign = () => {
+    const id = Number(targetSource);
+    if (!Number.isInteger(id) || id <= 0) return;
+    void fetchNui('assignOwner', { id: hotel.id, targetSource: id });
+    setTargetSource('');
+  };
+
+  const clear = () => {
+    void fetchNui('clearOwner', { id: hotel.id });
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      {/* Current state banner */}
+      <div className="rounded-nex-sm border border-nex-border bg-nex-bg/50 px-3 py-2.5 text-[12px]">
+        {owned ? (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-nex-bright font-semibold truncate">
+                Owned by {hotel.owner_name ?? 'Unknown'}
+              </div>
+              <div className="text-[10px] text-nex-muted font-mono truncate mt-0.5">
+                {hotel.owner_identifier}
+              </div>
+            </div>
+            <button onClick={clear} className="nex-btn-danger text-[11px] py-1 px-2.5 flex-shrink-0">
+              Clear ownership
+            </button>
+          </div>
+        ) : (
+          <span className="text-nex-muted italic">No owner assigned. Set the job lock first, then assign or let a player buy it from the front desk.</span>
+        )}
+      </div>
+
+      <div>
+        <label className="nex-label">Job lock (must exist in your framework)</label>
+        <div className="flex gap-2">
+          <input
+            value={jobName}
+            onChange={(e) => setJobName(e.target.value)}
+            placeholder="e.g. hotel_opium"
+            className="nex-input flex-1 font-mono"
+          />
+          <button onClick={saveJob} disabled={jobName.trim() === (hotel.job_name ?? '')} className="nex-btn-primary">
+            Save
+          </button>
         </div>
-      </Section>
+        <p className="text-[10px] text-nex-muted mt-1.5 leading-relaxed">
+          Anyone with this job at the boss grade (qb/qbox: <code className="font-mono">isboss=true</code>, esx:{' '}
+          <code className="font-mono">grade_name='boss'</code>) can manage rooms and elevators here. Rent income is paid into the job's society account.
+        </p>
+      </div>
+
+      {!owned && (
+        <div>
+          <label className="nex-label">Assign owner directly (server ID)</label>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min={1}
+              value={targetSource}
+              onChange={(e) => setTargetSource(e.target.value)}
+              placeholder="e.g. 12"
+              className="nex-input flex-1 font-mono tabular-nums"
+            />
+            <button
+              onClick={assign}
+              disabled={!hotel.job_name || !targetSource}
+              className="nex-btn-primary"
+              title={!hotel.job_name ? 'Set a job lock first' : ''}
+            >
+              Assign
+            </button>
+          </div>
+          <p className="text-[10px] text-nex-muted mt-1.5">
+            Skips the retail-price charge. Player must be online.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

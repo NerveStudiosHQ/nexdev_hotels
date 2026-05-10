@@ -6,6 +6,10 @@
 -- ═══════════════════════════════════════════════════════════
 
 local nuiOpen = false
+-- 'admin' = full /hoteladmin panel | 'owner' = /myhotel panel filtered to manageable hotels
+local nuiMode  = 'admin'
+-- When in owner mode, this is the filtered list pushed by the server.
+local ownerSnapshot = nil
 
 local function getPlayerCoords()
     local ped = PlayerPedId()
@@ -13,8 +17,13 @@ local function getPlayerCoords()
     return { x = c.x, y = c.y, z = c.z, heading = GetEntityHeading(ped) }
 end
 
--- Snapshot is owned + kept fresh by cl_main.lua via _G.__nex_hotels_snapshot
-local function snapshot() return _G.__nex_hotels_snapshot or {} end
+-- Snapshot is owned + kept fresh by cl_main.lua via _G.__nex_hotels_snapshot.
+-- In owner mode we substitute the server-filtered list so the sidebar never
+-- shows hotels the player can't manage.
+local function snapshot()
+    if nuiMode == 'owner' and ownerSnapshot then return ownerSnapshot end
+    return _G.__nex_hotels_snapshot or {}
+end
 
 -- Server-pushed feature flags (e.g. hotelOwnership). Cached so admin reopens use it.
 local clientConfig = {}
@@ -28,19 +37,33 @@ end)
 local function openNui()
     nuiOpen = true
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', data = { hotels = snapshot(), config = clientConfig } })
+    SendNUIMessage({
+        action = 'open',
+        data = { hotels = snapshot(), config = clientConfig, mode = nuiMode },
+    })
 end
 
 local function closeNui()
     if not nuiOpen then return end
     nuiOpen = false
+    nuiMode  = 'admin'
+    ownerSnapshot = nil
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'close' })
 end
 
--- Server tells us to open
+-- Server tells us to open the admin panel.
 RegisterNetEvent('nex_hotels:client:openAdmin', function(data)
     _G.__nex_hotels_snapshot = data or {}
+    nuiMode = 'admin'
+    ownerSnapshot = nil
+    openNui()
+end)
+
+-- Server tells us to open the owner panel with a pre-filtered hotel list.
+RegisterNetEvent('nex_hotels:client:openOwner', function(data)
+    nuiMode = 'owner'
+    ownerSnapshot = data or {}
     openNui()
 end)
 
@@ -49,7 +72,22 @@ end)
 -- cl_admin.lua loads alphabetically BEFORE cl_main.lua, our handler runs first —
 -- the global hasn't been updated yet at this point. Using `data` always gets fresh.
 AddEventHandler('nex_hotels:client:sync', function(data)
-    if nuiOpen then
+    if not nuiOpen then return end
+    if nuiMode == 'owner' then
+        -- In owner mode, the initial open carries a server-filtered list. On
+        -- subsequent syncs (e.g. an admin renamed a room you own), keep the
+        -- same hotel IDs visible but refresh their contents from the broadcast.
+        -- A fresh ownership grant won't appear until the player reopens — that's
+        -- a deliberate trade-off vs. asking the server every sync.
+        local allowed = {}
+        for _, h in ipairs(ownerSnapshot or {}) do allowed[h.id] = true end
+        local filtered = {}
+        for _, h in ipairs(data or {}) do
+            if allowed[h.id] then filtered[#filtered + 1] = h end
+        end
+        ownerSnapshot = filtered
+        SendNUIMessage({ action = 'sync', data = { hotels = filtered } })
+    else
         SendNUIMessage({ action = 'sync', data = { hotels = data or {} } })
     end
 end)
@@ -376,6 +414,23 @@ RegisterNUICallback('pickCoord', function(data, cb)
         SendNUIMessage({ action = 'pickerDone', data = { coord = picked or false } })
         cb({ ok = picked ~= nil, coord = picked })
     end)
+end)
+
+-- ─── Ownership (admin-only NUI callbacks) ───────────────────
+
+RegisterNUICallback('setHotelJob', function(data, cb)
+    TriggerServerEvent('nex_hotels:server:admin:setHotelJob', data.id, data.job_name or '')
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('assignOwner', function(data, cb)
+    TriggerServerEvent('nex_hotels:server:admin:assignOwner', data.id, tonumber(data.targetSource))
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('clearOwner', function(data, cb)
+    TriggerServerEvent('nex_hotels:server:admin:clearOwner', data.id)
+    cb({ ok = true })
 end)
 
 RegisterNUICallback('teleport', function(data, cb)

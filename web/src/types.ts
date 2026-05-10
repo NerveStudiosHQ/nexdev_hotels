@@ -56,8 +56,15 @@ export interface Hotel {
   retail_price: number;
   interior_type?: 'ipl' | 'mlo' | null;
   interior_loading?: any;
+  owner_identifier?: string | null;
+  owner_name?: string | null;
+  job_name?: string | null;
+  purchased_at?: string | null;
   entrance: Coords;
   exit: Coords;
   rooms: Room[];
   elevators: Elevator[];
 }
+
+/** Which panel mode the NUI is currently in. */
+export type PanelMode = 'admin' | 'owner';

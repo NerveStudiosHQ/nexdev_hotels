@@ -156,3 +156,164 @@ function BridgeServer.ChargePlayer(source, amount)
 
     return false
 end
+
+-- ─── Job helpers (hotel ownership) ──────────────────────────
+-- These power /myhotel access checks: a player can manage a hotel if their
+-- identifier matches owner_identifier OR they hold the hotel's job_name at
+-- the boss grade (a.k.a. isboss=true / grade_name='boss').
+
+--- Returns the player's current job as `{ name, grade, isboss }`, or nil if
+--- no job is loaded. `isboss` is true for qbcore/qbox `isboss=1` grades,
+--- ESX `grade_name == 'boss'`, or anyone in the framework's admin group.
+---@param source number
+---@return { name: string, grade: number, isboss: boolean }|nil
+function BridgeServer.GetPlayerJob(source)
+    if Config.Framework == 'qbox' then
+        local ok, player = pcall(exports.qbx_core.GetPlayer, exports.qbx_core, source)
+        if ok and player and player.PlayerData and player.PlayerData.job then
+            local job = player.PlayerData.job
+            return {
+                name = job.name,
+                grade = (job.grade and job.grade.level) or 0,
+                isboss = (job.grade and job.grade.isboss) == true or job.isboss == true,
+            }
+        end
+    elseif Config.Framework == 'qbcore' then
+        if BridgeServer.fw and BridgeServer.fw.Functions then
+            local player = BridgeServer.fw.Functions.GetPlayer(source)
+            if player and player.PlayerData and player.PlayerData.job then
+                local job = player.PlayerData.job
+                return {
+                    name = job.name,
+                    grade = (job.grade and job.grade.level) or 0,
+                    isboss = (job.grade and job.grade.isboss) == true or job.isboss == true,
+                }
+            end
+        end
+    elseif Config.Framework == 'esx' then
+        local xPlayer = BridgeServer.fw.GetPlayerFromId(source)
+        if xPlayer and xPlayer.job then
+            local grade_name = xPlayer.job.grade_name or ''
+            return {
+                name = xPlayer.job.name,
+                grade = xPlayer.job.grade or 0,
+                isboss = grade_name == 'boss' or grade_name == 'owner',
+            }
+        end
+    end
+    return nil
+end
+
+--- Does the player hold `jobName` AND are they at the boss grade for it?
+--- This is the gate for hotel manage rights when the hotel is job-locked.
+---@param source number
+---@param jobName string
+---@return boolean
+function BridgeServer.IsBossOfJob(source, jobName)
+    if not jobName or jobName == '' then return false end
+    local job = BridgeServer.GetPlayerJob(source)
+    return job ~= nil and job.name == jobName and job.isboss == true
+end
+
+--- Validates a job exists in the framework's job registry. Used at purchase
+--- time so admins can't lock a hotel to a typo'd / nonexistent job.
+---@param jobName string
+---@return boolean
+function BridgeServer.JobExists(jobName)
+    if not jobName or jobName == '' then return false end
+    if Config.Framework == 'qbox' then
+        local ok, jobs = pcall(exports.qbx_core.GetJobs, exports.qbx_core)
+        return ok and type(jobs) == 'table' and jobs[jobName] ~= nil
+    elseif Config.Framework == 'qbcore' then
+        if BridgeServer.fw and BridgeServer.fw.Shared and BridgeServer.fw.Shared.Jobs then
+            return BridgeServer.fw.Shared.Jobs[jobName] ~= nil
+        end
+    elseif Config.Framework == 'esx' then
+        if not BridgeServer.fw then return false end
+        local jobs = BridgeServer.fw.GetJobs and BridgeServer.fw.GetJobs() or nil
+        if type(jobs) == 'table' and jobs[jobName] then return true end
+        -- ESX legacy fallback: ask the DB directly
+        local row = MySQL.scalar.await('SELECT name FROM jobs WHERE name = ?', { jobName })
+        return row ~= nil
+    end
+    return false
+end
+
+--- Looks up a player's source by their persistent identifier (citizenid/license).
+--- Returns nil if they're offline.
+---@param identifier string
+---@return number|nil
+function BridgeServer.FindSourceByIdentifier(identifier)
+    if not identifier or identifier == '' then return nil end
+    for _, src in ipairs(GetPlayers()) do
+        local s = tonumber(src)
+        if s and BridgeServer.GetIdentifier(s) == identifier then return s end
+    end
+    return nil
+end
+
+--- Deposit `amount` to the hotel's owner. Tries, in order:
+---   1. The job's society/boss account (qb-management / qb-banking / esx_addonaccount)
+---   2. The owner's personal bank if they're online
+---   3. Returns false (caller logs it; rent payment still completes for the renter)
+---
+--- Society deposits are the right call for a job-locked hotel because boss-grade
+--- staff can withdraw from the management UI just like any other business.
+---@param ownerIdentifier string|nil
+---@param jobName         string|nil
+---@param amount          number
+---@param reason          string
+---@return boolean ok, string? channel  -- channel ∈ 'society' | 'bank' | nil
+function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
+    if not amount or amount <= 0 then return true, nil end
+
+    -- ── 1. Job society account ──────────────────────────────
+    if jobName and jobName ~= '' then
+        -- qb-banking (qbox + modern qbcore servers): exports.qb-banking:AddMoney(account, amount, reason)
+        if GetResourceState('qb-banking') == 'started' then
+            local ok = pcall(function()
+                return exports['qb-banking']:AddMoney(jobName, amount, reason or 'nex_hotels:rent')
+            end)
+            if ok then return true, 'society' end
+        end
+        -- qb-management (legacy qbcore): exports['qb-management']:AddMoney(jobName, amount)
+        if GetResourceState('qb-management') == 'started' then
+            local ok = pcall(function()
+                return exports['qb-management']:AddMoney(jobName, amount)
+            end)
+            if ok then return true, 'society' end
+        end
+        -- esx_addonaccount: AddAccountMoney('society_<job>', amount)
+        if Config.Framework == 'esx' and GetResourceState('esx_addonaccount') == 'started' then
+            local ok = pcall(function()
+                local account = exports['esx_addonaccount']:GetAccount('society_' .. jobName, '')
+                if account then account.addMoney(amount); return true end
+                return false
+            end)
+            if ok then return true, 'society' end
+        end
+    end
+
+    -- ── 2. Owner's personal bank (online only) ──────────────
+    if ownerIdentifier and ownerIdentifier ~= '' then
+        local src = BridgeServer.FindSourceByIdentifier(ownerIdentifier)
+        if src then
+            if Config.Framework == 'qbox' then
+                local p = exports.qbx_core:GetPlayer(src)
+                if p and p.Functions.AddMoney('bank', amount, reason or 'nex_hotels:rent') then
+                    return true, 'bank'
+                end
+            elseif Config.Framework == 'qbcore' then
+                local p = BridgeServer.fw.Functions.GetPlayer(src)
+                if p and p.Functions.AddMoney('bank', amount, reason or 'nex_hotels:rent') then
+                    return true, 'bank'
+                end
+            elseif Config.Framework == 'esx' then
+                local xPlayer = BridgeServer.fw.GetPlayerFromId(src)
+                if xPlayer then xPlayer.addAccountMoney('bank', amount); return true, 'bank' end
+            end
+        end
+    end
+
+    return false, nil
+end

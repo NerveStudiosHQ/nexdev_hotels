@@ -34,6 +34,10 @@ local function rowToHotel(row)
         retail_price = row.retail_price or 0,
         interior_type = row.interior_type,
         interior_loading = decodeJson(row.interior_loading),
+        owner_identifier = row.owner_identifier,
+        owner_name       = row.owner_name,
+        job_name         = row.job_name,
+        purchased_at     = row.purchased_at,
         entrance = v4(row.entrance_x, row.entrance_y, row.entrance_z, row.entrance_h),
         exit     = v4(row.exit_x,     row.exit_y,     row.exit_z,     row.exit_h),
         rooms = {},
@@ -168,6 +172,10 @@ function SnapshotForClient()
             retail_price = h.retail_price,
             interior_type = h.interior_type,
             interior_loading = h.interior_loading,
+            owner_identifier = h.owner_identifier,
+            owner_name       = h.owner_name,
+            job_name         = h.job_name,
+            purchased_at     = h.purchased_at,
             entrance = h.entrance, exit = h.exit,
             rooms = rooms,
             elevators = elevators,
@@ -507,6 +515,65 @@ function DeleteStop(hotelId, elevId, stopId)
     if not e.stops[stopId] then return false end
     MySQL.update.await('DELETE FROM nex_hotel_elevator_stops WHERE id = ? AND elevator_id = ?', { stopId, elevId })
     e.stops[stopId] = nil
+    return true
+end
+
+-- ─── Ownership CRUD ─────────────────────────────────────────
+
+--- Assign `identifier` (+ display name) as the owner of `hotelId`. Job-locks
+--- the hotel to `jobName` (must be a real job in the framework — caller is
+--- expected to have validated via BridgeServer.JobExists). Pass `purchasedAt`
+--- as a UNIX timestamp; nil = NOW().
+function SetHotelOwner(hotelId, identifier, name, jobName, purchasedAt)
+    hotelId = tonumber(hotelId)
+    local h = hotels[hotelId]; if not h then return false end
+
+    if purchasedAt then
+        MySQL.update.await([[
+            UPDATE nex_hotels SET owner_identifier = ?, owner_name = ?, job_name = ?,
+                purchased_at = FROM_UNIXTIME(?) WHERE id = ?
+        ]], { identifier, name, jobName, purchasedAt, hotelId })
+    else
+        MySQL.update.await([[
+            UPDATE nex_hotels SET owner_identifier = ?, owner_name = ?, job_name = ?,
+                purchased_at = NOW() WHERE id = ?
+        ]], { identifier, name, jobName, hotelId })
+    end
+
+    h.owner_identifier = identifier
+    h.owner_name       = name
+    h.job_name         = jobName
+    -- Mirror DB roundtrip for purchased_at so the cache matches what clients see
+    local row = MySQL.single.await('SELECT purchased_at FROM nex_hotels WHERE id = ?', { hotelId })
+    if row then h.purchased_at = row.purchased_at end
+    return true
+end
+
+--- Remove ownership and the job-lock from a hotel. Used by admin override
+--- and by the eventual "sell hotel" flow.
+function ClearHotelOwner(hotelId)
+    hotelId = tonumber(hotelId)
+    local h = hotels[hotelId]; if not h then return false end
+    MySQL.update.await([[
+        UPDATE nex_hotels SET owner_identifier = NULL, owner_name = NULL,
+            job_name = NULL, purchased_at = NULL WHERE id = ?
+    ]], { hotelId })
+    h.owner_identifier = nil
+    h.owner_name       = nil
+    h.job_name         = nil
+    h.purchased_at     = nil
+    return true
+end
+
+--- Change the job-lock without changing ownership. Pass nil/'' to clear.
+--- Useful when the admin sets up a job_name BEFORE a hotel goes on sale, so
+--- the buy flow knows which job to assign.
+function SetHotelJob(hotelId, jobName)
+    hotelId = tonumber(hotelId)
+    local h = hotels[hotelId]; if not h then return false end
+    if jobName == '' then jobName = nil end
+    MySQL.update.await('UPDATE nex_hotels SET job_name = ? WHERE id = ?', { jobName, hotelId })
+    h.job_name = jobName
     return true
 end
 

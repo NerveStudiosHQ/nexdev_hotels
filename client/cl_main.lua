@@ -573,6 +573,15 @@ RegisterNUICallback('rentRemoveKey', function(data, cb)
     cb(result or { ok = false, message = 'Could not remove that key.' })
 end)
 
+RegisterNUICallback('rentBuyHotel', function(_, cb)
+    -- Player clicked the "Buy Hotel" CTA on the rent screen. Server validates
+    -- ownership state, retail_price, job lock, and funds.
+    if rentHotelId then
+        TriggerServerEvent('nex_hotels:server:owner:purchase', rentHotelId)
+    end
+    cb({ ok = true })
+end)
+
 RegisterNUICallback('rentRecovery', function(_, cb)
     -- Open the player's recovery locker (items recovered from past rentals).
     local sid = lib.callback.await('nex_hotels:server:openRecovery', false)

@@ -1,4 +1,4 @@
-import type { Hotel } from '../types';
+import type { Hotel, PanelMode } from '../types';
 import { FiPlus, FiX, FiHome, FiChevronRight } from 'react-icons/fi';
 
 interface Props {
@@ -7,9 +7,11 @@ interface Props {
   onSelect: (id: number) => void;
   onCreate: () => void;
   onClose: () => void;
+  mode: PanelMode;
 }
 
-export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose }: Props) {
+export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode }: Props) {
+  const isOwner = mode === 'owner';
   return (
     <aside className="w-[300px] flex flex-col border-r border-nex-border bg-nex-bg/60 relative">
       <div className="absolute right-0 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-nex-border-light to-transparent pointer-events-none" />
@@ -21,7 +23,9 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose }: Pro
           </div>
           <div>
             <h1 className="text-[13px] font-semibold text-nex-bright tracking-tight">nex_hotels</h1>
-            <p className="text-[10px] text-nex-muted mt-0.5 uppercase tracking-[0.08em]">Admin Panel</p>
+            <p className="text-[10px] text-nex-muted mt-0.5 uppercase tracking-[0.08em]">
+              {isOwner ? 'Owner Panel' : 'Admin Panel'}
+            </p>
           </div>
         </div>
         <button onClick={onClose} className="nex-btn-ghost p-1.5" title="Close (Esc)">
@@ -99,12 +103,14 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose }: Pro
         })}
       </nav>
 
-      <footer className="p-3 space-y-2 bg-nex-bg/40">
-        <button onClick={onCreate} className="nex-btn-primary w-full">
-          <FiPlus className="w-4 h-4" />
-          Create Hotel
-        </button>
-      </footer>
+      {!isOwner && (
+        <footer className="p-3 space-y-2 bg-nex-bg/40">
+          <button onClick={onCreate} className="nex-btn-primary w-full">
+            <FiPlus className="w-4 h-4" />
+            Create Hotel
+          </button>
+        </footer>
+      )}
     </aside>
   );
 }

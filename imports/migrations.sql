@@ -11,6 +11,14 @@ ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `ped` JSON NULL;
 ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `interior_type` VARCHAR(8) NULL;
 ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `interior_loading` JSON NULL;
 
+-- v1.1: per-player hotel ownership + job-locked management
+ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `owner_identifier` VARCHAR(96) NULL;
+ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `owner_name` VARCHAR(96) NULL;
+ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `job_name` VARCHAR(64) NULL;
+ALTER TABLE `nex_hotels` ADD COLUMN IF NOT EXISTS `purchased_at` DATETIME NULL;
+ALTER TABLE `nex_hotels` ADD INDEX IF NOT EXISTS `idx_owner` (`owner_identifier`);
+ALTER TABLE `nex_hotels` ADD INDEX IF NOT EXISTS `idx_job` (`job_name`);
+
 -- Rename old `door_*` columns from the v0.1 schema to `entry_*`
 ALTER TABLE `nex_hotel_rooms` CHANGE COLUMN IF EXISTS `door_x` `entry_x` FLOAT NOT NULL;
 ALTER TABLE `nex_hotel_rooms` CHANGE COLUMN IF EXISTS `door_y` `entry_y` FLOAT NOT NULL;
