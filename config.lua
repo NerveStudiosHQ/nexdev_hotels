@@ -58,7 +58,7 @@ Config.Rent = {
 --
 -- When OFF: the Pricing section, Ownership section, and Buy CTA are all
 -- hidden, and any leftover ownership rows in the DB are ignored.
-Config.HotelOwnership = false
+Config.HotelOwnership = true
 
 -- ─── Minibar (ox_inventory shop) ─────────────────────────────
 -- Each room with a minibar coord registers a private shop with this stock.
