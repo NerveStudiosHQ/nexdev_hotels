@@ -239,6 +239,62 @@ function BridgeServer.JobExists(jobName)
     return false
 end
 
+--- Returns the player's IN-GAME character name (e.g. "John Smith" from
+--- charinfo/firstName+lastName), NOT their FiveM Steam/Discord display
+--- name. Falls back to GetPlayerName when the character data isn't
+--- accessible (no character loaded, framework export missing, etc.) so
+--- the caller always gets a non-nil string for display purposes.
+---@param source number
+---@return string
+function BridgeServer.GetCharacterName(source)
+    local fivemName = GetPlayerName(source) or tostring(source)
+
+    if Config.Framework == 'qbox' then
+        local ok, player = pcall(exports.qbx_core.GetPlayer, exports.qbx_core, source)
+        if ok and player and player.PlayerData and player.PlayerData.charinfo then
+            local ci = player.PlayerData.charinfo
+            local first = ci.firstname or ''
+            local last  = ci.lastname  or ''
+            local full = (first .. ' ' .. last):gsub('^%s+', ''):gsub('%s+$', '')
+            if full ~= '' then return full end
+        end
+    elseif Config.Framework == 'qbcore' then
+        if BridgeServer.fw and BridgeServer.fw.Functions then
+            local player = BridgeServer.fw.Functions.GetPlayer(source)
+            if player and player.PlayerData and player.PlayerData.charinfo then
+                local ci = player.PlayerData.charinfo
+                local first = ci.firstname or ''
+                local last  = ci.lastname  or ''
+                local full = (first .. ' ' .. last):gsub('^%s+', ''):gsub('%s+$', '')
+                if full ~= '' then return full end
+            end
+        end
+    elseif Config.Framework == 'esx' then
+        local xPlayer = BridgeServer.fw.GetPlayerFromId(source)
+        if xPlayer then
+            -- ESX legacy: getName() returns "First Last"; ESX 1.10+ keeps it on the player table
+            if type(xPlayer.getName) == 'function' then
+                local n = xPlayer.getName()
+                if type(n) == 'string' and n ~= '' then return n end
+            end
+            local first = (xPlayer.get and xPlayer.get('firstName')) or xPlayer.firstName or ''
+            local last  = (xPlayer.get and xPlayer.get('lastName'))  or xPlayer.lastName  or ''
+            local full = (first .. ' ' .. last):gsub('^%s+', ''):gsub('%s+$', '')
+            if full ~= '' then return full end
+        end
+    elseif Config.Framework == 'ox' then
+        local ok, player = pcall(exports.ox_core.GetPlayer, exports.ox_core, source)
+        if ok and player and player.firstName then
+            local first = player.firstName or ''
+            local last  = player.lastName  or ''
+            local full = (first .. ' ' .. last):gsub('^%s+', ''):gsub('%s+$', '')
+            if full ~= '' then return full end
+        end
+    end
+
+    return fivemName
+end
+
 --- Looks up a player's source by their persistent identifier (citizenid/license).
 --- Returns nil if they're offline.
 ---@param identifier string

@@ -1306,7 +1306,7 @@ RegisterNetEvent('nex_hotels:server:admin:assignOwner', function(hotelId, target
         TriggerClientEvent('nex_hotels:client:notify', source,
             'Could not identify that player\'s character.', 'error'); return
     end
-    local name = GetPlayerName(targetSource) or identifier
+    local name = BridgeServer.GetCharacterName(targetSource)
     if SetHotelOwner(hotelId, identifier, name, hotel.job_name, nil) then
         TriggerClientEvent('nex_hotels:client:notify', source,
             ('Assigned "%s" as owner of %s.'):format(name, hotel.name), 'success')
@@ -1367,7 +1367,7 @@ RegisterNetEvent('nex_hotels:server:owner:purchase', function(hotelId)
         return
     end
 
-    local name = GetPlayerName(source) or identifier
+    local name = BridgeServer.GetCharacterName(source)
     if not SetHotelOwner(hotelId, identifier, name, hotel.job_name, nil) then
         BridgeServer.RefundPlayer(source, price)
         TriggerClientEvent('nex_hotels:client:notify', source,
