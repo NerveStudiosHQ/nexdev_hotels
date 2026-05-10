@@ -979,6 +979,20 @@ local function CanActOnHotel(source, hotelId, adminOnly)
     return isHotelManager(source, GetHotel(hotelId))
 end
 
+--- Visible admin-only gate. Notifies the player when their action is rejected
+--- so they can see WHY (rather than the previous silent return, which made
+--- "Delete Hotel" look broken when the admin check failed). Returns true
+--- when authorised.
+local function requireAdmin(source)
+    if BridgeServer.IsAdmin(source) then return true end
+    TriggerClientEvent('nex_hotels:client:notify', source,
+        'Admin permission required (group.admin ace, or framework admin/god group).',
+        'error')
+    print(('[nex_hotels] Admin-only action rejected for src=%d (no group.%s ace + no framework admin group)'):format(
+        source, (Config.AdminGroups or {})[1] or 'admin'))
+    return false
+end
+
 --- Returns the list of hotels manageable by `source`. Admins get everything;
 --- managers get only the ones they own or boss the job for. Used by
 --- /myhotel and the owner-mode panel snapshot.
@@ -1016,7 +1030,7 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:createHotel', function(data)
     local source = source
-    if not BridgeServer.IsAdmin(source) then return end
+    if not requireAdmin(source) then return end
     if not data or not data.name or not data.entrance or not data.exit then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Invalid hotel data.', 'error'); return
     end
@@ -1050,7 +1064,7 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:deleteHotel', function(id)
     local source = source
-    if not BridgeServer.IsAdmin(source) then return end  -- admin-only; owners can't delete the building
+    if not requireAdmin(source) then return end  -- admin-only; owners can't delete the building
     -- Snapshot the exit + per-room renters BEFORE deletion.
     local hotelBefore = GetHotel(id)
     local exitCoords = hotelBefore and hotelBefore.exit or nil
@@ -1246,7 +1260,7 @@ end)
 --- the server owner, not the buyer.
 RegisterNetEvent('nex_hotels:server:admin:setHotelJob', function(hotelId, jobName)
     local source = source
-    if not BridgeServer.IsAdmin(source) then return end
+    if not requireAdmin(source) then return end
     hotelId = tonumber(hotelId)
     if jobName == nil or jobName == '' then
         if SetHotelJob(hotelId, nil) then
@@ -1275,7 +1289,7 @@ end)
 --- a clear error so the admin sets one first.
 RegisterNetEvent('nex_hotels:server:admin:assignOwner', function(hotelId, targetSource)
     local source = source
-    if not BridgeServer.IsAdmin(source) then return end
+    if not requireAdmin(source) then return end
     targetSource = tonumber(targetSource)
     local hotel = GetHotel(hotelId)
     if not hotel then
@@ -1305,7 +1319,7 @@ end)
 
 RegisterNetEvent('nex_hotels:server:admin:clearOwner', function(hotelId)
     local source = source
-    if not BridgeServer.IsAdmin(source) then return end
+    if not requireAdmin(source) then return end
     local hotel = GetHotel(hotelId)
     if not hotel then return end
     local prevName = hotel.owner_name
