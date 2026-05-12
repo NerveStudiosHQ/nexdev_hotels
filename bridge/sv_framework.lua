@@ -322,31 +322,72 @@ end
 ---@return boolean ok, string? channel  -- channel ∈ 'society' | 'bank' | nil
 function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
     if not amount or amount <= 0 then return true, nil end
+    reason = reason or 'nex_hotels:rent'
 
     -- ── 1. Job society account ──────────────────────────────
+    -- IMPORTANT: pcall returns true whenever the inner function didn't raise a
+    -- Lua error — that's separate from whether the deposit actually succeeded.
+    -- Each banking export here returns false (no error) when the society
+    -- account doesn't exist, so we must inspect the inner return value too.
+    -- Otherwise a missing/misnamed society silently swallows the rent and the
+    -- owner-bank fallback never fires.
     if jobName and jobName ~= '' then
-        -- qb-banking (qbox + modern qbcore servers): exports.qb-banking:AddMoney(account, amount, reason)
+        -- qb-banking (qbox + modern qbcore): exports['qb-banking']:AddMoney(account, amount, reason)
         if GetResourceState('qb-banking') == 'started' then
-            local ok = pcall(function()
-                return exports['qb-banking']:AddMoney(jobName, amount, reason or 'nex_hotels:rent')
+            local ok, result = pcall(function()
+                return exports['qb-banking']:AddMoney(jobName, amount, reason)
             end)
-            if ok then return true, 'society' end
+            if ok and result == true then return true, 'society' end
+            if not ok then
+                print(('[nex_hotels] qb-banking deposit errored for "%s": %s'):format(jobName, tostring(result)))
+            else
+                print(('[nex_hotels] qb-banking refused deposit for "%s" — society account likely not registered.'):format(jobName))
+            end
         end
         -- qb-management (legacy qbcore): exports['qb-management']:AddMoney(jobName, amount)
         if GetResourceState('qb-management') == 'started' then
-            local ok = pcall(function()
+            local ok, result = pcall(function()
                 return exports['qb-management']:AddMoney(jobName, amount)
             end)
-            if ok then return true, 'society' end
+            if ok and result then return true, 'society' end
+            if not ok then
+                print(('[nex_hotels] qb-management deposit errored for "%s": %s'):format(jobName, tostring(result)))
+            else
+                print(('[nex_hotels] qb-management refused deposit for "%s" — society account likely not registered.'):format(jobName))
+            end
         end
-        -- esx_addonaccount: AddAccountMoney('society_<job>', amount)
+        -- esx_addonaccount: society accounts are stored as ('society_<job>', shared=1)
+        -- with an empty owner. Forks differ on whether the owner is nil or '' and
+        -- whether GetSharedAccount exists, so try the common signatures in order.
         if Config.Framework == 'esx' and GetResourceState('esx_addonaccount') == 'started' then
-            local ok = pcall(function()
-                local account = exports['esx_addonaccount']:GetAccount('society_' .. jobName, '')
-                if account then account.addMoney(amount); return true end
-                return false
-            end)
-            if ok then return true, 'society' end
+            local accountName = 'society_' .. jobName
+            local account
+            local getters = {
+                function() return exports['esx_addonaccount']:GetSharedAccount(accountName) end,
+                function() return exports['esx_addonaccount']:GetAccount(accountName, '') end,
+                function() return exports['esx_addonaccount']:GetAccount(accountName, nil) end,
+            }
+            for _, getter in ipairs(getters) do
+                local ok, result = pcall(getter)
+                if ok and result then account = result; break end
+            end
+            if account then
+                local ok, err = pcall(function() account.addMoney(amount) end)
+                if ok then
+                    if Config.Debug then
+                        print(('[nex_hotels] ESX society deposit: %s += $%d'):format(accountName, amount))
+                    end
+                    return true, 'society'
+                end
+                print(('[nex_hotels] ESX society "%s" addMoney errored: %s'):format(accountName, tostring(err)))
+            else
+                print(('[nex_hotels] ESX society "%s" not found in esx_addonaccount. ')
+                    :format(accountName)
+                    .. 'Register it: INSERT INTO addon_account (name, label, shared) VALUES (\''
+                    .. accountName .. '\', \'' .. jobName .. '\', 1); '
+                    .. 'then INSERT INTO addon_account_data (account_name, money, owner) VALUES (\''
+                    .. accountName .. '\', 0, NULL); and restart esx_addonaccount.')
+            end
         end
     end
 
