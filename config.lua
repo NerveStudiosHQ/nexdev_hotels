@@ -60,6 +60,12 @@ Config.Rent = {
 -- hidden, and any leftover ownership rows in the DB are ignored.
 Config.HotelOwnership = true
 
+-- Percentage of each rent / extension payment that's deposited to the hotel's
+-- society account. The remainder is the server's cut and is discarded (never
+-- credited anywhere). 100 = owner gets everything (original behavior),
+-- 80 = 20% server tax, 0 = no payout at all. Clamped to [0, 100].
+Config.SocietyCutPercent = 100
+
 -- ─── Minibar (ox_inventory shop) ─────────────────────────────
 -- Each room with a minibar coord registers a private shop with this stock.
 -- Stock is per-room; restocked when the resource restarts. Item names must

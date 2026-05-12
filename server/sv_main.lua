@@ -540,19 +540,28 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
     setLockState(hotelId, roomId, true)
     broadcastDoorLocks()
 
-    -- Owner payout: when the hotel is owned, route the rent into the job's
-    -- society account (or the owner's bank if the framework has no society
-    -- system). Best-effort — failure is logged, but the renter still gets
-    -- their room. Off when ownership feature is disabled or hotel is unowned.
+    -- Owner payout: when the hotel is owned, route the configured share of
+    -- rent into the job's society account (or the owner's bank if the
+    -- framework has no society system). The rest is server tax and is
+    -- discarded. Best-effort — failure is logged, but the renter still
+    -- gets their room.
     if Config.HotelOwnership and hotel.owner_identifier and hotel.owner_identifier ~= '' then
-        local ok, channel = BridgeServer.DepositToOwner(
-            hotel.owner_identifier, hotel.job_name, total, 'nex_hotels:rent'
-        )
-        if not ok then
-            print(('[nex_hotels] Rent payout missed: hotel #%d, owner=%s, job=%s, $%d (no society system + owner offline)')
-                :format(hotelId, tostring(hotel.owner_identifier), tostring(hotel.job_name), total))
+        local cut = math.max(0, math.min(100, Config.SocietyCutPercent or 100))
+        local payout = math.floor(total * cut / 100)
+        if payout > 0 then
+            local ok, channel = BridgeServer.DepositToOwner(
+                hotel.owner_identifier, hotel.job_name, payout, 'nex_hotels:rent'
+            )
+            if not ok then
+                print(('[nex_hotels] Rent payout missed: hotel #%d, owner=%s, job=%s, $%d (no society system + owner offline)')
+                    :format(hotelId, tostring(hotel.owner_identifier), tostring(hotel.job_name), payout))
+            elseif Config.Debug then
+                print(('[nex_hotels] Rent payout: hotel #%d $%d → %s (cut %d%%, tax $%d)')
+                    :format(hotelId, payout, channel, cut, total - payout))
+            end
         elseif Config.Debug then
-            print(('[nex_hotels] Rent payout: hotel #%d $%d → %s'):format(hotelId, total, channel))
+            print(('[nex_hotels] Rent payout skipped: hotel #%d, cut 0%% ($%d retained as tax)')
+                :format(hotelId, total))
         end
     end
 
@@ -606,16 +615,20 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, days)
         playerRental[source][hotelId].expiresAt = newExpires
     end
 
-    -- Mirror the rent-payout logic for extensions.
+    -- Mirror the rent-payout logic for extensions (same society cut + tax).
     local hotelForPayout = GetHotel(hotelId)
     if Config.HotelOwnership and hotelForPayout and hotelForPayout.owner_identifier
         and hotelForPayout.owner_identifier ~= '' then
-        local ok = BridgeServer.DepositToOwner(
-            hotelForPayout.owner_identifier, hotelForPayout.job_name, total, 'nex_hotels:extend'
-        )
-        if not ok then
-            print(('[nex_hotels] Extension payout missed: hotel #%d, owner=%s, $%d')
-                :format(hotelId, tostring(hotelForPayout.owner_identifier), total))
+        local cut = math.max(0, math.min(100, Config.SocietyCutPercent or 100))
+        local payout = math.floor(total * cut / 100)
+        if payout > 0 then
+            local ok = BridgeServer.DepositToOwner(
+                hotelForPayout.owner_identifier, hotelForPayout.job_name, payout, 'nex_hotels:extend'
+            )
+            if not ok then
+                print(('[nex_hotels] Extension payout missed: hotel #%d, owner=%s, $%d')
+                    :format(hotelId, tostring(hotelForPayout.owner_identifier), payout))
+            end
         end
     end
     if roomKeys[hotelId] and roomKeys[hotelId][r.roomId] then
