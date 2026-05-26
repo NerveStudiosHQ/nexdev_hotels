@@ -1,17 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* ─── Inter (UI) ─────────────────────────────────────────── */
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-Regular.ttf')   format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-Medium.ttf')    format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-SemiBold.ttf')  format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter_18pt-Bold.ttf')      format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
-
-/* ─── Roboto Mono (coords / tabular) ─────────────────────── */
-@font-face { font-family: 'Roboto Mono'; src: url('/fonts/RobotoMono-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Roboto Mono'; src: url('/fonts/RobotoMono-Medium.ttf')  format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Roboto Mono'; src: url('/fonts/RobotoMono-Bold.ttf')    format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
 
 html { color-scheme: normal !important; }
 
