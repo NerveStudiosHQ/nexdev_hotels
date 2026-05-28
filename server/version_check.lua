@@ -2,13 +2,13 @@
 -- NEX Development | Version Check
 -- ===========================================================================
 -- Drop-in, server-side update notifier for NEX scripts.
--- Compares the local fxmanifest `version` against version.json in this
--- resource's GitHub repo: https://github.com/nexdevelopmentx/<resource>
+-- Compares the local fxmanifest `version` against the manifest hosted in
+-- the public `nexdevelopmentx/versions` repo (one JSON file per script).
 --
 -- Remote URL resolved at runtime:
---   https://raw.githubusercontent.com/nexdevelopmentx/<resource>/main/version.json
+--   https://raw.githubusercontent.com/nexdevelopmentx/versions/main/<resource>.json
 --
--- Expected version.json shape:
+-- Expected JSON shape:
 --   {
 --       "version": "1.0.2",
 --       "release_date": { "day": 28, "month": 5, "year": 2026 },
@@ -18,8 +18,8 @@
 
 local CONFIG = {
     github_org    = 'nexdevelopmentx',
+    versions_repo = 'versions',
     github_branch = 'main',
-    version_file  = 'version.json',
     docs_base     = 'https://docs.nexdevelopment.com/',
     download_base = 'https://portal.cfx.re/assets/granted-assets?search=',
     box_width     = 65,
@@ -35,8 +35,8 @@ CreateThread(function()
         return
     end
 
-    local url = ('https://raw.githubusercontent.com/%s/%s/%s/%s'):format(
-        CONFIG.github_org, resource_name, CONFIG.github_branch, CONFIG.version_file
+    local url = ('https://raw.githubusercontent.com/%s/%s/%s/%s.json'):format(
+        CONFIG.github_org, CONFIG.versions_repo, CONFIG.github_branch, resource_name
     )
 
     PerformHttpRequest(url, function(status, body)
