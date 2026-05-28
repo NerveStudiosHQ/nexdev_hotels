@@ -22,7 +22,7 @@ local CONFIG = {
     github_branch = 'main',
     docs_base     = 'https://docs.nexdevelopment.xyz/',
     download_base = 'https://portal.cfx.re/assets/granted-assets?search=',
-    box_width     = 65,
+    box_width     = 80,
 }
 
 CreateThread(function()
@@ -148,7 +148,7 @@ CreateThread(function()
 
         local function field(label, value, value_color)
             value_color = value_color or '^7'
-            local gutter = (' ^7%-10s^0'):format(label)
+            local gutter = (' ^7%-11s^0'):format(label)
             local indent = vlen(gutter)
             local chunks = wrap_text(value, indent)
             local rows = {}
@@ -160,7 +160,7 @@ CreateThread(function()
         end
 
         local function field_raw(label, raw_value)
-            local gutter = (' ^7%-10s^0'):format(label)
+            local gutter = (' ^7%-11s^0'):format(label)
             return gutter .. raw_value
         end
 
