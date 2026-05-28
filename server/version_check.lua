@@ -20,7 +20,7 @@ local CONFIG = {
     github_org    = 'nexdevelopmentx',
     versions_repo = 'versions',
     github_branch = 'main',
-    docs_base     = 'https://docs.nexdevelopment.com/',
+    docs_base     = 'https://docs.nexdevelopment.xyz/',
     download_base = 'https://portal.cfx.re/assets/granted-assets?search=',
     box_width     = 65,
 }
@@ -101,7 +101,7 @@ CreateThread(function()
             end
         end
 
-        local docs_link     = CONFIG.docs_base .. resource_name
+        local docs_link     = CONFIG.docs_base .. (resource_name:gsub('_', '-'))
         local download_link = CONFIG.download_base .. resource_name
         local notes         = tostring(data.notes or 'See the changelog for details.')
 
