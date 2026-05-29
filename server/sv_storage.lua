@@ -78,6 +78,16 @@ local function rowToRoom(row)
 end
 
 function LoadHotels()
+    -- If the schema check couldn't bring the tables up to spec, don't run the
+    -- queries below — they'd just throw "table doesn't exist" / "unknown column"
+    -- and spam the console. Boot continues with an empty cache; the admin can
+    -- fix the DB and run /hotelschemacheck (or restart) to load.
+    if not SchemaReady then
+        print('[nex_hotels] Skipping hotel load — schema is not ready. Fix the DB, then run /hotelschemacheck or restart the resource.')
+        hotels = {}
+        return
+    end
+
     -- One-shot backfill: any hotel whose exit_* is (0,0,0) gets its entrance
     -- coords mirrored over, so /checkout doesn't drop the player into the ocean.
     MySQL.update.await([[

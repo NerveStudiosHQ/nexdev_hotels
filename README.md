@@ -108,7 +108,16 @@ Start the resource. Watch your server console:
 
 ```
 [nex_hotels] Boot: installing schema…
-[nex_hotels] Schema verified / migrated.
+[nex_hotels] ┌──────────────────────────────────────────────────────────┐
+[nex_hotels] │  DATABASE SCHEMA CHECK                                     │
+[nex_hotels] └──────────────────────────────────────────────────────────┘
+[nex_hotels]  [ OK ] nex_hotels                 23/23 columns
+[nex_hotels]  [ OK ] nex_hotel_rooms            29/29 columns
+[nex_hotels]  [ OK ] nex_hotel_elevators         3/3  columns
+[nex_hotels]  [ OK ] nex_hotel_elevator_stops    8/8  columns
+[nex_hotels]  [ OK ] nex_hotel_rentals           5/5  columns
+[nex_hotels]  [ OK ] nex_hotel_room_keys         6/6  columns
+[nex_hotels]  Result: PASS — every table and column is present.
 [nex_hotels] Boot: loading hotels from DB…
 [nex_hotels] Boot: DB is empty.
 [nex_hotels]   - To seed bundled MLOs/IPLs: run a file from the imports/ folder against your DB, OR
@@ -116,7 +125,10 @@ Start the resource. Watch your server console:
 [nex_hotels] Boot: complete. Initial sync broadcast.
 ```
 
-The schema auto-installs — no manual SQL needed for the tables themselves.
+The tables are **auto-injected on first boot** — no manual SQL needed. On every
+start the script runs a **DB schema check** that creates any missing table,
+column, or index and prints the report above. If anything is ever off, an admin
+can re-run it live with `/hotelschemacheck` (no restart needed).
 
 ### 5. Add hotels (pick one)
 
@@ -231,6 +243,14 @@ active) to highlight the prop and the name auto-fills.
 Almost always a framework misconfiguration. Make sure `Config.Framework`
 matches your actual core resource and that `nex_hotels` starts **after** the
 core resource in `server.cfg`.
+
+**"`Table 'xxx.nex_hotels' doesn't exist`" / "Unknown column" on boot**
+
+The schema check repairs this automatically — it creates any missing table or
+column on startup. If you still see it, your DB user may lack `CREATE`/`ALTER`
+privileges, or oxmysql is pointed at the wrong database. Confirm the connection
+string, then run `/hotelschemacheck` in-game (admin) to re-run the check and
+read the per-table report in the server console.
 
 **"Bundled SQL import fails with `Duplicate entry` on the unique name key"**
 
