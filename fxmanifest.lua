@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nex_hotels'
 author 'NEX Development | Donk'
-version '1.0.2'
+version '1.0.3'
 description 'Hotel system with in-game admin setup | Multi-Framework'
 
 shared_scripts {

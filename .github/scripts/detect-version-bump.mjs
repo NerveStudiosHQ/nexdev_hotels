@@ -157,6 +157,30 @@ for (const f of changedFiles) {
 }
 const fileList = [...collapsed].sort();
 
+// A hand-written CHANGELOG.md entry for this version (if present) wins over the
+// auto-generated commit list, so release posts read like polished notes instead
+// of raw commit subjects. Looks for a heading like `## v1.0.3` / `## [1.0.3]`
+// and uses everything up to the next version heading.
+function curatedNotes(version) {
+  if (!existsSync('CHANGELOG.md')) return null;
+  const lines = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/);
+  const want = version.replace(/^v/, '');
+  const headRe = /^##\s+\[?v?(\d+\.\d+\.\d+)\]?/;
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(headRe);
+    if (m && m[1] === want) { start = i + 1; break; }
+  }
+  if (start === -1) return null;
+  let end = lines.length;
+  for (let i = start; i < lines.length; i++) {
+    if (headRe.test(lines[i])) { end = i; break; }
+  }
+  const body = lines.slice(start, end).join('\n').trim();
+  return body || null;
+}
+const curated = curatedNotes(newVersion);
+
 const sections = [];
 if (buckets.added.length)   sections.push('## Added\n'   + buckets.added.map(t   => `- ${t}`).join('\n'));
 if (buckets.changed.length) sections.push('## Changed\n' + buckets.changed.map(t => `- ${t}`).join('\n'));
@@ -173,10 +197,10 @@ if (!sections.length) {
   sections.push('_Version bumped without categorizable changes._');
 }
 
-const notes = sections.join('\n\n');
+const notes = curated || sections.join('\n\n');
 writeFileSync('release-notes.md', notes);
 
-console.log(`\n--- release-notes.md ---\n${notes}\n--- end ---\n`);
+console.log(`\n--- release-notes.md ${curated ? '(curated from CHANGELOG.md)' : '(auto-generated)'} ---\n${notes}\n--- end ---\n`);
 
 setOutput('changed', 'true');
 setOutput('tag', tag);
