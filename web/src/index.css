@@ -182,7 +182,7 @@ input[type='range']::-moz-range-thumb {
     box-shadow: 0 0 0 3px rgb(var(--nex-accent-rgb) / 0.1);
   }
   .nex-label {
-    @apply block text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted mb-1.5;
+    @apply block text-[11px] font-semibold text-nex-subtle mb-1.5;
   }
 
   /* ─── Cards ─────────────────────────────────────────── */
@@ -215,7 +215,7 @@ input[type='range']::-moz-range-thumb {
 
   /* ─── Section header ─────────────────────────────────── */
   .nex-section-header {
-    @apply text-[10px] font-semibold uppercase tracking-[0.1em] text-nex-muted;
+    @apply text-[11px] font-semibold text-nex-muted;
   }
 }
 

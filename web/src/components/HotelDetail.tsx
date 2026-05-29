@@ -104,7 +104,7 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
             </>)}
             {features.hotelOwnership && hotel.job_name && (<>
               <Sep />
-              <span className="inline-flex items-center gap-1 uppercase tracking-[0.08em] text-nex-accent-soft font-semibold">
+              <span className="inline-flex items-center gap-1 text-nex-accent-soft font-semibold">
                 <FiBriefcase className="w-3 h-3" /> {hotel.job_name}
               </span>
             </>)}
@@ -380,7 +380,7 @@ function CoordRow({ label, coords, icon, primary, secondaryClick }: {
 }) {
   return (
     <div className="p-4 flex flex-col gap-2.5">
-      <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted">
+      <div className="flex items-center gap-2 text-[11px] font-semibold text-nex-muted">
         <span className="text-nex-bright">{icon}</span>
         {label}
       </div>

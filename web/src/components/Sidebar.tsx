@@ -25,7 +25,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
           </div>
           <div>
             <h1 className="text-[13px] font-semibold text-nex-bright tracking-tight">Hotel Management</h1>
-            <p className="text-[10px] text-nex-muted mt-0.5 uppercase tracking-[0.08em]">
+            <p className="text-[11px] text-nex-muted mt-0.5">
               {isOwner ? 'Owner Panel' : 'Admin Panel'}
             </p>
           </div>

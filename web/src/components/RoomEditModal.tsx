@@ -336,8 +336,8 @@ function CoordRow({
               <span className="font-mono text-[11px] tabular-nums text-nex-bright">
                 {fmt(pending)}
               </span>
-              <span className="text-[9px] uppercase tracking-wider text-accent-fg bg-white px-1.5 py-px rounded font-bold">
-                pending save
+              <span className="text-[10px] text-accent-fg bg-white px-1.5 py-px rounded font-bold">
+                Pending save
               </span>
               <button
                 type="button"

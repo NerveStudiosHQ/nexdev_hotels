@@ -145,7 +145,7 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
               </div>
               <div className="min-w-0">
                 <h2 className="text-[15px] font-semibold text-nex-bright tracking-tight truncate">{hotel.name}</h2>
-                <p className="text-[10px] text-nex-muted uppercase tracking-[0.08em] mt-0.5">Front Desk</p>
+                <p className="text-[11px] text-nex-muted mt-0.5">Front Desk</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -436,7 +436,7 @@ function KeyManagerModal({
                       <div className="text-[13px] font-semibold text-nex-bright truncate">{key.name || 'Unknown Player'}</div>
                       <div className="text-[10px] text-nex-muted font-mono truncate">{key.identifier}</div>
                     </div>
-                    <span className={['text-[10px] font-semibold uppercase tracking-[0.08em]', key.online ? 'text-nex-bright' : 'text-nex-muted'].join(' ')}>
+                    <span className={['text-[10px] font-semibold', key.online ? 'text-nex-bright' : 'text-nex-muted'].join(' ')}>
                       {key.online ? 'Online' : 'Offline'}
                     </span>
                     <button onClick={() => { void removeKey(key.identifier); }} disabled={busy} className="nex-btn-danger text-[11px] py-1 px-2.5">
@@ -636,7 +636,7 @@ function Stat({ label, value, total, tone }: {
   }[tone];
   return (
     <div className="px-4 py-2.5">
-      <div className="text-[9px] font-semibold uppercase tracking-[0.10em] text-nex-muted">{label}</div>
+      <div className="text-[10px] font-semibold text-nex-muted">{label}</div>
       <div className="flex items-baseline gap-1.5 mt-0.5">
         <span className={`text-[20px] font-bold font-mono tabular-nums leading-none ${colors}`}>{value}</span>
         <span className="text-[10px] font-mono text-nex-dim">/ {total}</span>
@@ -649,7 +649,7 @@ function PriceStat({ min, max }: { min: number; max: number }) {
   if (min === Infinity || max === 0) {
     return (
       <div className="px-4 py-2.5">
-        <div className="text-[9px] font-semibold uppercase tracking-[0.10em] text-nex-muted">Price</div>
+        <div className="text-[10px] font-semibold text-nex-muted">Price</div>
         <div className="text-[20px] font-bold text-nex-dim leading-none mt-0.5">—</div>
       </div>
     );
@@ -657,7 +657,7 @@ function PriceStat({ min, max }: { min: number; max: number }) {
   const same = min === max;
   return (
     <div className="px-4 py-2.5">
-      <div className="text-[9px] font-semibold uppercase tracking-[0.10em] text-nex-muted">{same ? 'Price' : 'From'}</div>
+      <div className="text-[10px] font-semibold text-nex-muted">{same ? 'Price' : 'From'}</div>
       <div className="flex items-baseline gap-1 mt-0.5">
         <span className="text-[20px] font-bold font-mono tabular-nums text-nex-bright leading-none">${min.toLocaleString()}</span>
         <span className="text-[10px] text-nex-dim">/ night</span>
@@ -743,7 +743,7 @@ function RoomTile({ room, taken, blocked, onRent }: {
       </div>
 
       {taken ? (
-        <span className="relative z-[5] inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.12em] font-extrabold text-[#fff] bg-nex-danger px-1.5 py-0.5 rounded self-start">
+        <span className="relative z-[5] inline-flex items-center gap-1 text-[10px] font-bold text-[#fff] bg-nex-danger px-1.5 py-0.5 rounded self-start">
           <FiLock className="w-2.5 h-2.5" />
           Occupied
         </span>
