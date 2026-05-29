@@ -29,7 +29,7 @@ export function ConfirmModal({
   return (
     <div className="absolute inset-0 z-[60] flex items-center justify-center">
       <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
         className="absolute inset-0 bg-black/80"
         onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
       />
@@ -45,6 +45,7 @@ export function ConfirmModal({
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.14, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
         className="relative w-[440px] bg-gradient-panel rounded-nex-lg overflow-hidden"
         style={{

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import type { Hotel, Room } from '../types';
 import { fetchNui } from '../utils/fetchNui';
 import {
@@ -119,14 +120,20 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
   };
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center animate-fade-in">
+    <motion.div
+      className="absolute inset-0 flex items-center justify-center"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
+    >
       <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 900px 700px at 50% 28%, rgba(255,255,255,0.06), transparent 65%),' +
-            'radial-gradient(ellipse 600px 500px at 80% 90%, rgba(255,255,255,0.03), transparent 60%)',
+            'radial-gradient(ellipse 900px 700px at 50% 28%, rgb(var(--nex-accent-rgb) / 0.06), transparent 65%),' +
+            'radial-gradient(ellipse 600px 500px at 80% 90%, rgb(var(--nex-accent-rgb) / 0.03), transparent 60%)',
         }}
       />
       <div
@@ -322,7 +329,7 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
           />
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 

@@ -23,6 +23,7 @@ export function Modal({ title, subtitle, onClose, children, width = 480 }: Props
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
         className="absolute inset-0 bg-black/75"
         onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -35,6 +36,7 @@ export function Modal({ title, subtitle, onClose, children, width = 480 }: Props
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.14, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
         className="relative nex-panel-sheen bg-gradient-panel rounded-nex-lg shadow-modal overflow-hidden"
         style={{ width }}

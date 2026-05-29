@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { Hotel, PanelMode } from './types';
 import { useNuiEvent } from './utils/useNuiEvent';
 import { fetchNui } from './utils/fetchNui';
@@ -200,55 +201,67 @@ export default function App() {
     opts?: { label?: string; defaultValue?: string; placeholder?: string; confirmLabel?: string },
   ) => setPromptState({ title, onConfirm, ...opts });
 
-  // Rent screen renders independently of the admin panel
-  const rentScreen = rentState ? (
-    <RentScreen
-      hotel={rentState.hotel}
-      occupancy={rentState.occupancy}
-      rental={rentState.rental}
-      ownershipEnabled={features.hotelOwnership}
-      onClose={async () => {
-        setRentState(null);
-        await fetchNui('rentClose');
-      }}
-      onAskConfirm={askConfirm}
-    />
-  ) : null;
+  // Rent screen renders independently of the admin panel. Wrapped in
+  // AnimatePresence so it fades out (not just in) when dismissed.
+  const rentScreen = (
+    <AnimatePresence>
+      {rentState && (
+        <RentScreen
+          key="rent"
+          hotel={rentState.hotel}
+          occupancy={rentState.occupancy}
+          rental={rentState.rental}
+          ownershipEnabled={features.hotelOwnership}
+          onClose={async () => {
+            setRentState(null);
+            await fetchNui('rentClose');
+          }}
+          onAskConfirm={askConfirm}
+        />
+      )}
+    </AnimatePresence>
+  );
 
   // Global confirm + prompt modals — must render whether the admin panel
   // is open or only the rent screen is, otherwise dialogs from the rent UI
-  // would set state but never mount.
+  // would set state but never mount. AnimatePresence gives them fade in/out.
   const globalDialogs = (
     <>
-      {confirmState && (
-        <ConfirmModal
-          title={confirmState.title}
-          message={confirmState.message}
-          confirmLabel={confirmState.confirmLabel}
-          danger={confirmState.danger}
-          onCancel={() => setConfirmState(null)}
-          onConfirm={async () => {
-            const fn = confirmState.onConfirm;
-            setConfirmState(null);
-            await fn();
-          }}
-        />
-      )}
-      {promptState && (
-        <PromptModal
-          title={promptState.title}
-          label={promptState.label}
-          defaultValue={promptState.defaultValue}
-          placeholder={promptState.placeholder}
-          confirmLabel={promptState.confirmLabel}
-          onCancel={() => setPromptState(null)}
-          onConfirm={async (v) => {
-            const fn = promptState.onConfirm;
-            setPromptState(null);
-            await fn(v);
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {confirmState && (
+          <ConfirmModal
+            key="confirm"
+            title={confirmState.title}
+            message={confirmState.message}
+            confirmLabel={confirmState.confirmLabel}
+            danger={confirmState.danger}
+            onCancel={() => setConfirmState(null)}
+            onConfirm={async () => {
+              const fn = confirmState.onConfirm;
+              setConfirmState(null);
+              await fn();
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {promptState && (
+          <PromptModal
+            key="prompt"
+            title={promptState.title}
+            label={promptState.label}
+            defaultValue={promptState.defaultValue}
+            placeholder={promptState.placeholder}
+            confirmLabel={promptState.confirmLabel}
+            onCancel={() => setPromptState(null)}
+            onConfirm={async (v) => {
+              const fn = promptState.onConfirm;
+              setPromptState(null);
+              await fn(v);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 
@@ -257,114 +270,143 @@ export default function App() {
   // local component state without losing it.
   const hideForPicker = pickerKind ? 'invisible pointer-events-none' : '';
 
-  if (!open) {
-    return (<>
-      <div className={hideForPicker}>{rentScreen}{globalDialogs}</div>
-      {pickerKind && <PickerHUD />}
-      {doorPrompt && <DoorPrompt {...doorPrompt} />}
-    </>);
-  }
-
   return (
-    <div className={`absolute inset-0 flex items-center justify-center animate-fade-in ${hideForPicker}`}>
-      {/* Layered backdrop — opaque, no backdrop-filter (CEF doesn't render it) */}
-      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" />
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 900px 700px at 50% 28%, rgb(var(--nex-accent-rgb) / 0.06), transparent 65%),' +
-            'radial-gradient(ellipse 600px 500px at 80% 90%, rgb(var(--nex-accent-rgb) / 0.03), transparent 60%)',
-        }}
-      />
-      {/* Vignette */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 100% 100% at 50% 50%, transparent 50%, rgba(0,0,0,0.45) 100%)' }}
-      />
-
-      {/* Panel */}
-      <div className="relative w-[1140px] h-[700px] flex bg-gradient-panel rounded-nex-lg shadow-panel overflow-hidden animate-scale-in">
-        {/* Top accent line */}
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/40 to-transparent pointer-events-none" />
-
-        <Sidebar
-          hotels={hotels}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onCreate={() => setShowCreateHotel(true)}
-          onClose={close}
-          mode={mode}
-        />
-
-        <div className="flex-1 overflow-hidden bg-nex-surface/40">
-          {selected ? (
-            <HotelDetail
-              hotel={selected}
-              features={features}
-              mode={mode}
-              onAddRoom={() => setShowCreateRoom(true)}
-              onEditRoom={setEditingRoomId}
-              onAskConfirm={askConfirm}
-              onAskPrompt={askPrompt}
-              onDeleted={() => setSelectedId(null)}
+    <>
+      {/* Admin panel — fades + scales in AND out */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="admin-panel"
+            className={`absolute inset-0 flex items-center justify-center ${hideForPicker}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
+            {/* Layered backdrop — opaque, no backdrop-filter (CEF doesn't render it) */}
+            <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(ellipse 900px 700px at 50% 28%, rgb(var(--nex-accent-rgb) / 0.06), transparent 65%),' +
+                  'radial-gradient(ellipse 600px 500px at 80% 90%, rgb(var(--nex-accent-rgb) / 0.03), transparent 60%)',
+              }}
             />
-          ) : (
-            <EmptyState mode={mode} />
+            {/* Vignette */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{ background: 'radial-gradient(ellipse 100% 100% at 50% 50%, transparent 50%, rgba(0,0,0,0.45) 100%)' }}
+            />
+
+            {/* Panel */}
+            <motion.div
+              className="relative w-[1140px] h-[700px] flex bg-gradient-panel rounded-nex-lg shadow-panel overflow-hidden"
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.16, ease: 'easeIn' } }}
+              transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.8 }}
+            >
+              {/* Top accent line */}
+              <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/40 to-transparent pointer-events-none" />
+
+              <Sidebar
+                hotels={hotels}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onCreate={() => setShowCreateHotel(true)}
+                onClose={close}
+                mode={mode}
+              />
+
+              <div className="flex-1 overflow-hidden bg-nex-surface/40">
+                {selected ? (
+                  <HotelDetail
+                    hotel={selected}
+                    features={features}
+                    mode={mode}
+                    onAddRoom={() => setShowCreateRoom(true)}
+                    onEditRoom={setEditingRoomId}
+                    onAskConfirm={askConfirm}
+                    onAskPrompt={askPrompt}
+                    onDeleted={() => setSelectedId(null)}
+                  />
+                ) : (
+                  <EmptyState mode={mode} />
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Admin modals — kept under hideForPicker so they vanish (but stay
+          mounted) while the player is picking a prop/coord in the world. */}
+      <div className={hideForPicker}>
+        <AnimatePresence>
+          {open && showCreateHotel && (
+            <CreateHotelModal
+              key="createHotel"
+              onClose={() => setShowCreateHotel(false)}
+              onCreate={async (payload) => {
+                await fetchNui('createHotel', payload);
+                setShowCreateHotel(false);
+              }}
+            />
           )}
-        </div>
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {open && showCreateRoom && selected && (
+            <CreateRoomModal
+              key="createRoom"
+              hotel={selected}
+              onClose={() => setShowCreateRoom(false)}
+              onCreate={async (payload) => {
+                await fetchNui('createRoom', { hotelId: selected.id, ...payload });
+                setShowCreateRoom(false);
+              }}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {open && editingRoom && selected && (
+            <RoomEditModal
+              key="editRoom"
+              hotel={selected}
+              room={editingRoom}
+              onClose={() => setEditingRoomId(null)}
+              onSave={async (patch) => {
+                await fetchNui('updateRoom', { hotelId: selected.id, roomId: editingRoom.id, ...patch });
+                setEditingRoomId(null);
+              }}
+              onAskDelete={() => askConfirm(
+                'Delete Room',
+                `Permanently delete "${editingRoom.label}"? This cannot be undone.`,
+                async () => {
+                  await fetchNui('deleteRoom', { hotelId: selected.id, roomId: editingRoom.id });
+                  setEditingRoomId(null);
+                },
+                { confirmLabel: 'Delete Room', danger: true },
+              )}
+              onTeleportTo={(coords) => fetchNui('teleport', coords)}
+            />
+          )}
+        </AnimatePresence>
       </div>
 
-      {showCreateHotel && (
-        <CreateHotelModal
-          onClose={() => setShowCreateHotel(false)}
-          onCreate={async (payload) => {
-            await fetchNui('createHotel', payload);
-            setShowCreateHotel(false);
-          }}
-        />
-      )}
+      {/* Rent screen + global dialogs — independent of the admin panel, also
+          hidden while picking. */}
+      <div className={hideForPicker}>
+        {rentScreen}
+        {globalDialogs}
+      </div>
 
-      {showCreateRoom && selected && (
-        <CreateRoomModal
-          hotel={selected}
-          onClose={() => setShowCreateRoom(false)}
-          onCreate={async (payload) => {
-            await fetchNui('createRoom', { hotelId: selected.id, ...payload });
-            setShowCreateRoom(false);
-          }}
-        />
-      )}
-
-      {editingRoom && selected && (
-        <RoomEditModal
-          hotel={selected}
-          room={editingRoom}
-          onClose={() => setEditingRoomId(null)}
-          onSave={async (patch) => {
-            await fetchNui('updateRoom', { hotelId: selected.id, roomId: editingRoom.id, ...patch });
-            setEditingRoomId(null);
-          }}
-          onAskDelete={() => askConfirm(
-            'Delete Room',
-            `Permanently delete "${editingRoom.label}"? This cannot be undone.`,
-            async () => {
-              await fetchNui('deleteRoom', { hotelId: selected.id, roomId: editingRoom.id });
-              setEditingRoomId(null);
-            },
-            { confirmLabel: 'Delete Room', danger: true },
-          )}
-          onTeleportTo={(coords) => fetchNui('teleport', coords)}
-        />
-      )}
-
-      {rentScreen}
-      {globalDialogs}
-
-      {/* Picker HUD overlays everything else, sibling to the hidden admin panel */}
+      {/* Always-visible overlays */}
       {pickerKind && <PickerHUD />}
       {doorPrompt && <DoorPrompt {...doorPrompt} />}
-    </div>
+    </>
   );
 }
 
