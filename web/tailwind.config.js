@@ -43,8 +43,10 @@ export default {
         },
       },
       fontFamily: {
+        // Everything is Inter. `mono` keeps the monospace fallback only for
+        // environments without Inter; `tabular-nums` still aligns digits.
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['Roboto Mono', 'Inter', 'monospace'],
+        mono: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       borderRadius: {
         nex: '10px',
