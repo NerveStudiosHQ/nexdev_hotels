@@ -22,10 +22,13 @@ export default {
           border: 'rgb(var(--nex-accent-rgb, 255 255 255) / 0.07)',
           'border-light': 'rgb(var(--nex-accent-rgb, 255 255 255) / 0.12)',
           'border-bright': 'rgb(var(--nex-accent-rgb, 255 255 255) / 0.18)',
-          dim: '#3f3f46',
-          muted: '#71717a',
-          subtle: '#a1a1aa',
-          text: '#d4d4d8',
+          // Brightened gray scale — secondary text was too dim against the
+          // near-black background. Each tier stays distinct but is now clearly
+          // legible (dim ≈ 4.5:1, muted ≈ 7:1, subtle ≈ 11:1 on #09090b).
+          dim: '#85858f',
+          muted: '#a9a9b3',
+          subtle: '#cbcbd3',
+          text: '#ececf0',
           // "bright" = the accent itself (headings, key labels theme with it).
           bright: 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',
           accent: 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',

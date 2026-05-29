@@ -31,7 +31,7 @@ body {
   height: 100vh;
   user-select: none;
   overflow: hidden !important;
-  color: #d4d4d8;
+  color: #ececf0;
   letter-spacing: -0.005em;
 }
 
@@ -59,7 +59,7 @@ input, textarea, select {
   color: inherit;
   font-family: inherit;
 }
-input::placeholder, textarea::placeholder { color: #52525b; }
+input::placeholder, textarea::placeholder { color: #8b8b95; }
 
 /* ─── Custom checkbox ────────────────────────────────────── */
 input[type='checkbox'] {
