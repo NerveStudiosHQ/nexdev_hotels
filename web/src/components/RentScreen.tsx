@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Hotel, Room } from '../types';
 import { fetchNui } from '../utils/fetchNui';
+import { Aurora } from './Aurora';
+import { useTilt, staggerContainer, fadeUp, spring, useCountUp } from '../utils/motion';
 import {
   FiX, FiHome, FiLock, FiCheck, FiPackage, FiUser, FiCoffee,
   FiChevronLeft, FiChevronRight, FiLogOut, FiPlus, FiMinus, FiClock, FiArchive, FiKey, FiShoppingCart,
@@ -127,80 +129,77 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
     >
-      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" />
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 900px 700px at 50% 28%, rgb(var(--nex-accent-rgb) / 0.06), transparent 65%),' +
-            'radial-gradient(ellipse 600px 500px at 80% 90%, rgb(var(--nex-accent-rgb) / 0.03), transparent 60%)',
-        }}
-      />
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 100% 100% at 50% 50%, transparent 50%, rgba(0,0,0,0.45) 100%)' }}
-      />
+      <Aurora />
 
-      <div className="relative w-[1080px] h-[720px] flex flex-col bg-gradient-panel rounded-nex-lg shadow-panel overflow-hidden animate-scale-in">
-        <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
+      <motion.div
+        className="nex-glass nex-edge-light relative w-[min(1180px,92vw)] h-[min(800px,90vh)] flex flex-col rounded-[22px] overflow-hidden"
+        initial={{ opacity: 0, scale: 0.96, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.9 }}
+      >
+        {/* ── Cinematic hero header ── */}
+        <header className="relative shrink-0 h-[150px] overflow-hidden">
+          {hotel.image ? (
+            <motion.img
+              key={hotel.image} src={hotel.image} alt=""
+              initial={{ scale: 1.14, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.95, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          ) : (
+            <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(var(--nex-accent-rgb) / 0.22), transparent 60%)' }} />
+          )}
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,8,11,0.4) 0%, rgba(8,8,11,0.72) 55%, rgba(11,11,15,0.97) 100%)' }} />
+          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 130% at 0% 0%, rgb(var(--nex-accent-rgb) / 0.18), transparent 55%)' }} />
 
-        <header className="px-5 pt-4 pb-3.5 border-b border-nex-border">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-nex bg-gradient-accent flex items-center justify-center shadow-glow-accent flex-shrink-0">
-                <FiHome className="w-4 h-4 text-accent-fg" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold text-nex-bright tracking-tight truncate">{hotel.name}</h2>
-                <p className="text-[11px] text-nex-muted mt-0.5">Front Desk</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {/* Buy Hotel CTA — only shows when ownership is enabled, the hotel is
-                  unowned, has a retail_price, and an admin already set the job lock.
-                  Server re-validates everything; this is just discoverability. */}
+          <div className="relative h-full flex flex-col justify-between p-5">
+            <div className="flex items-start justify-end gap-1.5">
               {ownershipEnabled && !hotel.owner_identifier && hotel.retail_price > 0 && hotel.job_name && (
-                <button
+                <motion.button
+                  whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={spring}
                   onClick={() => onAskConfirm(
                     'Purchase Hotel',
                     `Buy ${hotel.name} for $${hotel.retail_price.toLocaleString()}? You'll be the owner and any boss-grade ${hotel.job_name} employee will help manage rooms.`,
                     () => { void fetchNui('rentBuyHotel'); },
                     { confirmLabel: `Pay $${hotel.retail_price.toLocaleString()}` },
                   )}
-                  className="nex-btn-primary text-[11px] py-1.5 px-2.5"
+                  className="nex-btn-primary text-[12px] py-1.5 px-3"
                   title={`This hotel is for sale — locked to job "${hotel.job_name}"`}
                 >
                   <FiShoppingCart className="w-3.5 h-3.5" />
                   Buy ${hotel.retail_price.toLocaleString()}
-                </button>
+                </motion.button>
               )}
-              <button
-                onClick={() => fetchNui('rentRecovery')}
-                className="nex-btn text-[11px] py-1.5 px-2.5"
-                title="Recover items from past rentals"
-              >
+              <button onClick={() => fetchNui('rentRecovery')} className="nex-btn text-[12px] py-1.5 px-3" title="Recover items from past rentals">
                 <FiArchive className="w-3.5 h-3.5" />
-                Recovery Locker
+                Recovery
               </button>
-              <button onClick={onClose} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
+              <motion.button whileHover={{ rotate: 90 }} whileTap={{ scale: 0.9 }} transition={spring} onClick={onClose} className="nex-btn-ghost p-2">
+                <FiX className="w-4 h-4" />
+              </motion.button>
             </div>
-          </div>
 
-          {/* Prominent stat strip — Available / Occupied / Price */}
-          <div className="grid grid-cols-3 divide-x divide-nex-border rounded-nex border border-nex-border bg-nex-card overflow-hidden">
-            <Stat
-              label="Available"
-              value={availableCount}
-              total={totalRooms}
-              tone={availableCount > 0 ? 'good' : 'muted'}
-            />
-            <Stat
-              label="Occupied"
-              value={occupiedCount}
-              total={totalRooms}
-              tone={occupiedCount > 0 ? 'warn' : 'muted'}
-            />
-            <PriceStat min={minPrice} max={maxPrice} />
+            <div className="flex items-end justify-between gap-4">
+              <div className="min-w-0">
+                <motion.h2
+                  initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="text-[26px] font-extrabold text-white truncate tracking-tight leading-none"
+                  style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
+                >
+                  {hotel.name}
+                </motion.h2>
+                <p className="text-[12px] text-nex-subtle mt-2 flex items-center gap-1.5">
+                  <FiHome className="w-3 h-3 text-nex-accent-soft" /> Front Desk · pick a room to rent
+                </p>
+              </div>
+
+              {/* compact stat strip */}
+              <div className="flex items-stretch gap-2 shrink-0">
+                <HeroStat label="Available" value={availableCount} total={totalRooms} tone={availableCount > 0 ? 'good' : 'muted'} />
+                <HeroStat label="Occupied" value={occupiedCount} total={totalRooms} tone={occupiedCount > 0 ? 'warn' : 'muted'} />
+                <HeroPrice min={minPrice} max={maxPrice} />
+              </div>
+            </div>
           </div>
         </header>
 
@@ -263,20 +262,26 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-4 animate-fade-in" key={activeFloor}>
+        <div className="flex-1 overflow-y-auto p-5 scrollbar-hide">
           {totalRooms === 0 && <EmptyState title="No rooms available" subtitle="This hotel hasn't been set up yet." />}
           {totalRooms > 0 && visibleRooms.length === 0 && (
             <EmptyState title="No matches" subtitle="Try unchecking 'Hide occupied' or pick another floor." />
           )}
           {visibleRooms.length > 0 && (
-            <div className="grid grid-cols-5 gap-2.5">
+            <motion.div
+              key={activeFloor}
+              variants={staggerContainer(0.035, 0.02)}
+              initial="hidden" animate="show"
+              className="grid grid-cols-5 gap-3"
+              style={{ perspective: 1100 }}
+            >
               {visibleRooms.map((room) => (
                 <RoomTile key={room.id} room={room}
                   taken={isTaken(room.id)}
                   blocked={!!rental}
                   onRent={() => setRentingRoom(room)} />
               ))}
-            </div>
+            </motion.div>
           )}
         </div>
 
@@ -328,7 +333,7 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
             onClose={() => setShowKeys(false)}
           />
         )}
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -629,45 +634,31 @@ function SumRow({ k, v, highlight }: { k: string; v: string; highlight?: boolean
   );
 }
 
-/* ─── stat tiles in header ──────────────────────────────── */
-function Stat({ label, value, total, tone }: {
-  label: string;
-  value: number;
-  total: number;
-  tone: 'good' | 'warn' | 'muted';
+/* ─── glassy hero stat pills ─────────────────────────────── */
+function HeroStat({ label, value, total, tone }: {
+  label: string; value: number; total: number; tone: 'good' | 'warn' | 'muted';
 }) {
-  const colors = {
-    good:  'text-nex-bright',
-    warn:  'text-nex-danger',
-    muted: 'text-nex-dim',
-  }[tone];
+  const color = { good: 'text-nex-bright', warn: 'text-nex-danger', muted: 'text-nex-subtle' }[tone];
+  const shown = useCountUp(value, 600);
   return (
-    <div className="px-4 py-2.5">
+    <div className="nex-glass rounded-[14px] px-3.5 py-2 min-w-[82px] text-center">
       <div className="text-[10px] font-semibold text-nex-muted">{label}</div>
-      <div className="flex items-baseline gap-1.5 mt-0.5">
-        <span className={`text-[20px] font-bold font-mono tabular-nums leading-none ${colors}`}>{value}</span>
-        <span className="text-[10px] font-mono text-nex-dim">/ {total}</span>
+      <div className="flex items-baseline justify-center gap-1 mt-1">
+        <span className={`text-[22px] font-extrabold tabular-nums leading-none ${color}`}>{shown}</span>
+        <span className="text-[11px] text-nex-dim">/{total}</span>
       </div>
     </div>
   );
 }
 
-function PriceStat({ min, max }: { min: number; max: number }) {
-  if (min === Infinity || max === 0) {
-    return (
-      <div className="px-4 py-2.5">
-        <div className="text-[10px] font-semibold text-nex-muted">Price</div>
-        <div className="text-[20px] font-bold text-nex-dim leading-none mt-0.5">—</div>
-      </div>
-    );
-  }
+function HeroPrice({ min, max }: { min: number; max: number }) {
+  const has = min !== Infinity && max !== 0;
   const same = min === max;
   return (
-    <div className="px-4 py-2.5">
-      <div className="text-[10px] font-semibold text-nex-muted">{same ? 'Price' : 'From'}</div>
-      <div className="flex items-baseline gap-1 mt-0.5">
-        <span className="text-[20px] font-bold font-mono tabular-nums text-nex-bright leading-none">${min.toLocaleString()}</span>
-        <span className="text-[10px] text-nex-dim">/ night</span>
+    <div className="nex-glass rounded-[14px] px-3.5 py-2 min-w-[92px] text-center">
+      <div className="text-[10px] font-semibold text-nex-muted">{has && !same ? 'From' : 'Price'}</div>
+      <div className="text-[19px] font-extrabold tabular-nums text-nex-bright leading-none mt-1">
+        {has ? `$${min.toLocaleString()}` : '—'}
       </div>
     </div>
   );
@@ -678,6 +669,7 @@ function RoomTile({ room, taken, blocked, onRent }: {
   room: Room; taken: boolean; blocked: boolean; onRent: () => void;
 }) {
   const disabled = taken || blocked;
+  const tilt = useTilt(9);
   const features = [
     room.storage  && <FiPackage key="s" className="w-3 h-3" />,
     room.clothing && <FiUser    key="c" className="w-3 h-3" />,
@@ -686,23 +678,27 @@ function RoomTile({ room, taken, blocked, onRent }: {
   ].filter(Boolean);
 
   return (
-    <button
+    <motion.button
+      variants={fadeUp}
       onClick={onRent}
       disabled={disabled}
+      {...(disabled ? {} : tilt.handlers)}
+      whileHover={disabled ? undefined : { scale: 1.04 }}
+      whileTap={disabled ? undefined : { scale: 0.97 }}
       className={[
-        'group relative text-left rounded-nex border p-2.5 transition-all duration-150 ease-out-expo',
+        'group relative text-left rounded-nex border p-3 will-change-transform',
         'flex flex-col gap-1.5 overflow-hidden',
         taken
           ? 'bg-nex-danger-dim/40 border-nex-danger/40 cursor-not-allowed'
           : blocked
             ? 'bg-nex-card border-nex-border opacity-50 cursor-not-allowed'
-            : 'bg-nex-card border-nex-border hover:border-white/40 hover:bg-gradient-card-hover hover:-translate-y-0.5 active:translate-y-0 cursor-pointer',
+            : 'nex-card border-nex-border hover:border-white/40 cursor-pointer',
       ].join(' ')}
       style={
         taken
           ? { boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.30)' }
           : !disabled
-            ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.025)' }
+            ? { ...tilt.style, boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8), 0 0 22px -12px rgb(var(--nex-accent-rgb) / 0.35), inset 0 1px 0 rgba(255,255,255,0.04)' }
             : undefined
       }
     >
@@ -759,7 +755,7 @@ function RoomTile({ room, taken, blocked, onRent }: {
       ) : (
         <span className="text-[9px] text-nex-dim italic">basic</span>
       )}
-    </button>
+    </motion.button>
   );
 }
 

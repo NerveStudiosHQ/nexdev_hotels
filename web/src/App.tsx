@@ -14,6 +14,7 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { PromptModal } from './components/PromptModal';
 import { RentScreen } from './components/RentScreen';
 import { DoorPrompt } from './components/DoorPrompt';
+import { Aurora } from './components/Aurora';
 
 // Server-pushed config: feature flags + the theme accent color.
 type ConfigPayload = {
@@ -283,33 +284,17 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
           >
-            {/* Layered backdrop — opaque, no backdrop-filter (CEF doesn't render it) */}
-            <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/88 to-black/95" />
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background:
-                  'radial-gradient(ellipse 900px 700px at 50% 28%, rgb(var(--nex-accent-rgb) / 0.06), transparent 65%),' +
-                  'radial-gradient(ellipse 600px 500px at 80% 90%, rgb(var(--nex-accent-rgb) / 0.03), transparent 60%)',
-              }}
-            />
-            {/* Vignette */}
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{ background: 'radial-gradient(ellipse 100% 100% at 50% 50%, transparent 50%, rgba(0,0,0,0.45) 100%)' }}
-            />
+            {/* Living aurora backdrop */}
+            <Aurora />
 
-            {/* Panel */}
+            {/* Panel — large faux-glass surface with an animated edge-light */}
             <motion.div
-              className="relative w-[1140px] h-[700px] flex bg-gradient-panel rounded-nex-lg shadow-panel overflow-hidden"
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              className="nex-glass nex-edge-light relative w-[min(1320px,93vw)] h-[min(810px,90vh)] flex rounded-[22px] overflow-hidden"
+              initial={{ opacity: 0, scale: 0.96, y: 14 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.16, ease: 'easeIn' } }}
-              transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.8 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.18, ease: 'easeIn' } }}
+              transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.9 }}
             >
-              {/* Top accent line */}
-              <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/40 to-transparent pointer-events-none" />
-
               <Sidebar
                 hotels={hotels}
                 selectedId={selectedId}

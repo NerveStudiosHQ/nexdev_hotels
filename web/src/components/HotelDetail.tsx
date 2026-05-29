@@ -1,9 +1,11 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Hotel, Room, Elevator, ElevatorStop, PanelMode } from '../types';
 import { fetchNui } from '../utils/fetchNui';
+import { motion, AnimatePresence } from 'framer-motion';
+import { slideVariants, spring, useCountUp } from '../utils/motion';
 import {
   FiEdit2, FiMapPin, FiTrash2, FiPlus, FiHome, FiLogOut, FiPackage,
-  FiUser, FiLock, FiCoffee, FiGrid, FiNavigation, FiArrowUp, FiBriefcase,
+  FiUser, FiLock, FiCoffee, FiGrid, FiNavigation, FiArrowUp, FiBriefcase, FiDollarSign, FiTag,
 } from 'react-icons/fi';
 
 type AskConfirm = (
@@ -36,11 +38,22 @@ interface Props {
 const fmt = (c?: { x: number; y: number; z: number } | null) =>
   c ? `${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}` : '—';
 
+const TAB_ORDER: Tab[] = ['details', 'rooms', 'elevators'];
+
 export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAskConfirm, onAskPrompt, onDeleted }: Props) {
   const isOwner = mode === 'owner';
-  const [tab, setTab] = useState<'details' | 'rooms' | 'elevators'>('details');
+  const [tab, setTab] = useState<Tab>('details');
+  const [dir, setDir] = useState<1 | -1>(1);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(hotel.name);
+
+  const changeTab = (t: Tab) => {
+    setDir(TAB_ORDER.indexOf(t) >= TAB_ORDER.indexOf(tab) ? 1 : -1);
+    setTab(t);
+  };
+
+  const roomsUp = useCountUp(hotel.rooms.length, 650);
+  const priceUp = useCountUp(hotel.retail_price || 0, 700);
 
   // Re-sync the local rename buffer from the server prop whenever it changes
   // (and we're NOT actively typing). Prevents the input from getting stuck on
@@ -66,69 +79,101 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
 
   return (
     <div className="h-full flex flex-col">
-      <header className="px-7 pt-5 pb-4 border-b border-nex-border flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          {renaming ? (
-            <input
-              autoFocus value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={renameSubmit}
-              onKeyDown={(e) => e.key === 'Enter' ? renameSubmit() : e.key === 'Escape' && setRenaming(false)}
-              className="nex-input text-base font-semibold"
-            />
-          ) : (
-            <div className="flex items-center gap-2 group">
-              <h2 className="text-[17px] font-semibold text-nex-bright truncate tracking-tight">{hotel.name}</h2>
-              <button onClick={() => setRenaming(true)} className="nex-btn-ghost p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                <FiEdit2 className="w-3.5 h-3.5" />
-              </button>
+      {/* ── Cinematic hero header ── */}
+      <div className="relative shrink-0 h-[182px] overflow-hidden">
+        {hotel.image ? (
+          <motion.img
+            key={hotel.image}
+            src={hotel.image} alt=""
+            initial={{ scale: 1.14, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.95, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(var(--nex-accent-rgb) / 0.22), transparent 60%)' }} />
+        )}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,8,11,0.32) 0%, rgba(8,8,11,0.68) 52%, rgba(11,11,15,0.97) 100%)' }} />
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 130% at 0% 0%, rgb(var(--nex-accent-rgb) / 0.20), transparent 55%)' }} />
+
+        <div className="relative h-full flex flex-col justify-end px-7 pb-4">
+          <div className="flex items-end justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              {renaming ? (
+                <input
+                  autoFocus value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onBlur={renameSubmit}
+                  onKeyDown={(e) => e.key === 'Enter' ? renameSubmit() : e.key === 'Escape' && setRenaming(false)}
+                  className="nex-input text-lg font-bold max-w-md"
+                />
+              ) : (
+                <div className="flex items-center gap-2 group">
+                  <motion.h2
+                    initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    className="text-[28px] font-extrabold text-white truncate tracking-tight leading-none"
+                    style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
+                  >
+                    {hotel.name}
+                  </motion.h2>
+                  <button onClick={() => setRenaming(true)} className="nex-btn-ghost p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <FiEdit2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <motion.div
+                initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.4 }}
+                className="mt-3 flex flex-wrap items-center gap-2"
+              >
+                <StatChip icon={<FiGrid />} value={`${roomsUp} room${hotel.rooms.length === 1 ? '' : 's'}`} />
+                {hotel.interior_type && <StatChip icon={<FiTag />} value={hotel.interior_type.toUpperCase()} />}
+                {features.hotelOwnership && hotel.retail_price > 0 && (
+                  <StatChip icon={<FiDollarSign />} value={`$${priceUp.toLocaleString()}`} />
+                )}
+                {features.hotelOwnership && hotel.owner_name && <StatChip icon={<FiUser />} value={hotel.owner_name} accent />}
+                {features.hotelOwnership && hotel.job_name && <StatChip icon={<FiBriefcase />} value={hotel.job_name} accent />}
+                <span className="text-[10px] text-nex-dim font-mono tabular-nums ml-0.5">#{hotel.id}</span>
+              </motion.div>
             </div>
-          )}
-          <div className="text-[11px] text-nex-muted mt-1 flex items-center gap-2.5">
-            <span className="font-mono text-nex-dim">#{hotel.id}</span>
-            <Sep />
-            <span>{hotel.rooms.length} rooms</span>
-            {hotel.interior_type && (<>
-              <Sep />
-              <span className="uppercase tracking-[0.08em] font-semibold text-nex-accent-soft">{hotel.interior_type}</span>
-            </>)}
-            {features.hotelOwnership && hotel.retail_price > 0 && (<>
-              <Sep />
-              <span className="font-mono">${hotel.retail_price.toLocaleString()}</span>
-            </>)}
-            {features.hotelOwnership && hotel.owner_name && (<>
-              <Sep />
-              <span className="inline-flex items-center gap-1 text-nex-bright">
-                <FiUser className="w-3 h-3" /> {hotel.owner_name}
-              </span>
-            </>)}
-            {features.hotelOwnership && hotel.job_name && (<>
-              <Sep />
-              <span className="inline-flex items-center gap-1 text-nex-accent-soft font-semibold">
-                <FiBriefcase className="w-3 h-3" /> {hotel.job_name}
-              </span>
-            </>)}
+
+            {!isOwner && (
+              <motion.button
+                whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={spring}
+                onClick={requestDelete} className="nex-btn-danger shrink-0"
+              >
+                <FiTrash2 className="w-3.5 h-3.5" /> Delete
+              </motion.button>
+            )}
           </div>
         </div>
-        {!isOwner && (
-          <button onClick={requestDelete} className="nex-btn-danger">
-            <FiTrash2 className="w-3.5 h-3.5" /> Delete
-          </button>
-        )}
-      </header>
+      </div>
 
-      <Tabs tab={tab} onChange={setTab} roomsCount={hotel.rooms.length} elevatorsCount={hotel.elevators.length} />
+      <Tabs tab={tab} onChange={changeTab} roomsCount={hotel.rooms.length} elevatorsCount={hotel.elevators.length} />
 
-      <div className="flex-1 overflow-y-auto p-7 animate-fade-in" key={tab}>
-        {tab === 'details' && <DetailsTab hotel={hotel} features={features} mode={mode} />}
-        {tab === 'rooms'   && <RoomsTab hotel={hotel} onAdd={onAddRoom} onEdit={onEditRoom} />}
-        {tab === 'elevators' && <ElevatorsTab hotel={hotel} onAskConfirm={onAskConfirm} onAskPrompt={onAskPrompt} />}
+      <div className="flex-1 overflow-y-auto px-7 pb-7 scrollbar-hide">
+        <AnimatePresence mode="wait" custom={dir}>
+          <motion.div key={tab} custom={dir} variants={slideVariants} initial="hidden" animate="show" exit="exit">
+            {tab === 'details' && <DetailsTab hotel={hotel} features={features} mode={mode} />}
+            {tab === 'rooms'   && <RoomsTab hotel={hotel} onAdd={onAddRoom} onEdit={onEditRoom} />}
+            {tab === 'elevators' && <ElevatorsTab hotel={hotel} onAskConfirm={onAskConfirm} onAskPrompt={onAskPrompt} />}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );
 }
 
-function Sep() { return <span className="w-1 h-1 rounded-full bg-nex-dim" />; }
+function StatChip({ icon, value, accent }: { icon: React.ReactNode; value: React.ReactNode; accent?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-semibold border [&>svg]:w-3 [&>svg]:h-3 ${
+      accent ? 'text-nex-bright border-white/25 bg-white/[0.08]' : 'text-nex-subtle border-nex-border bg-black/35'
+    }`}>
+      <span className="text-nex-accent-soft inline-flex [&>svg]:w-3 [&>svg]:h-3">{icon}</span>
+      {value}
+    </span>
+  );
+}
 
 /* ─── Animated tab indicator ────────────────────────────────── */
 type Tab = 'details' | 'rooms' | 'elevators';
@@ -136,63 +181,53 @@ type Tab = 'details' | 'rooms' | 'elevators';
 function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
   tab: Tab; onChange: (t: Tab) => void; roomsCount: number; elevatorsCount: number;
 }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const refs: Record<Tab, React.RefObject<HTMLButtonElement | null>> = {
-    details:   useRef<HTMLButtonElement | null>(null),
-    rooms:     useRef<HTMLButtonElement | null>(null),
-    elevators: useRef<HTMLButtonElement | null>(null),
-  };
-  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
-
-  useLayoutEffect(() => {
-    const target = refs[tab].current;
-    if (!target || !containerRef.current) return;
-    const cBox = containerRef.current.getBoundingClientRect();
-    const tBox = target.getBoundingClientRect();
-    setIndicator({ left: tBox.left - cBox.left, width: tBox.width });
-  }, [tab, roomsCount, elevatorsCount]);
-
+  const items: { key: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
+    { key: 'details', label: 'Details', icon: <FiHome /> },
+    { key: 'rooms', label: 'Rooms', icon: <FiGrid />, count: roomsCount },
+    { key: 'elevators', label: 'Elevators', icon: <FiArrowUp />, count: elevatorsCount },
+  ];
   return (
-    <div ref={containerRef} className="px-6 pt-3 border-b border-nex-border flex gap-1 relative">
-      <TabButton ref={refs.details} active={tab === 'details'} onClick={() => onChange('details')} icon={<FiHome />}>
-        Details
-      </TabButton>
-      <TabButton ref={refs.rooms} active={tab === 'rooms'} onClick={() => onChange('rooms')} icon={<FiGrid />}>
-        Rooms <Pill>{roomsCount}</Pill>
-      </TabButton>
-      <TabButton ref={refs.elevators} active={tab === 'elevators'} onClick={() => onChange('elevators')} icon={<FiArrowUp />}>
-        Elevators <Pill>{elevatorsCount}</Pill>
-      </TabButton>
-      <span
-        className="absolute bottom-0 h-px bg-gradient-to-r from-transparent via-nex-accent to-transparent transition-all duration-300 ease-out-expo"
-        style={{ left: indicator.left, width: indicator.width, boxShadow: '0 0 12px rgb(var(--nex-accent-rgb) / 0.40)' }}
-      />
+    <div className="px-7 pt-4 pb-3">
+      <div className="inline-flex items-center gap-1 p-1 rounded-[13px] bg-black/35 border border-nex-border">
+        {items.map((it) => {
+          const active = tab === it.key;
+          return (
+            <button
+              key={it.key}
+              onClick={() => onChange(it.key)}
+              className="relative px-3.5 py-1.5 rounded-[10px] text-[13px] font-semibold tracking-tight"
+            >
+              {active && (
+                <motion.span
+                  layoutId="tab-pill"
+                  transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                  className="absolute inset-0 rounded-[10px] border border-white/15"
+                  style={{
+                    background: 'linear-gradient(180deg, rgb(var(--nex-accent-rgb) / 0.16), rgb(var(--nex-accent-rgb) / 0.05))',
+                    boxShadow: '0 0 0 1px rgb(var(--nex-accent-rgb) / 0.22), 0 6px 18px -8px rgb(var(--nex-accent-rgb) / 0.5)',
+                  }}
+                />
+              )}
+              <span className={`relative z-10 inline-flex items-center gap-2 [&>svg]:w-3.5 [&>svg]:h-3.5 ${active ? 'text-nex-bright' : 'text-nex-muted hover:text-nex-text'}`}>
+                <span className={active ? 'text-nex-accent-soft inline-flex' : 'inline-flex'}>{it.icon}</span>
+                {it.label}
+                {it.count !== undefined && <Pill>{it.count}</Pill>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="ml-1.5 px-1.5 py-px rounded-full bg-nex-elevated text-[10px] font-semibold text-nex-subtle font-mono tabular-nums">
+    <span className="ml-1 px-1.5 py-px rounded-full bg-black/40 border border-nex-border text-[10px] font-semibold text-nex-subtle tabular-nums">
       {children}
     </span>
   );
 }
-
-const TabButton = forwardRef<HTMLButtonElement, {
-  active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode;
-}>(({ active, onClick, icon, children }, ref) => (
-  <button
-    ref={ref}
-    onClick={onClick}
-    className={[
-      'inline-flex items-center gap-2 px-3.5 py-2.5 text-[13px] tracking-tight transition-colors',
-      active ? 'text-nex-bright font-semibold' : 'text-nex-muted hover:text-nex-text font-medium',
-    ].join(' ')}
-  >
-    <span className={active ? 'text-nex-accent-soft' : ''}>{icon}</span> {children}
-  </button>
-));
 
 /* ─── Details Tab ───────────────────────────────────────────── */
 function DetailsTab({ hotel, features, mode }: { hotel: Hotel; features: Features; mode: PanelMode }) {
