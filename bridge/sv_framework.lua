@@ -15,6 +15,14 @@ function BridgeServer.IsAdmin(source)
         if IsPlayerAceAllowed(src, 'group.' .. group) then return true end
     end
 
+    -- The exact ace ox_lib's restricted /hoteladmin command is gated by. Being
+    -- a *principal* of group.admin (add_principal) doesn't always make
+    -- IsPlayerAceAllowed(src, 'group.admin') return true, but ox_lib explicitly
+    -- grants the admin groups `command.hoteladmin`, so this check keeps "can
+    -- open the panel" and "can edit in the panel" in lock-step regardless of how
+    -- a server grants admin (group membership, txAdmin, a direct add_ace, etc.).
+    if IsPlayerAceAllowed(src, 'command.hoteladmin') then return true end
+
     if Config.Framework == 'qbox' then
         local ok, player = pcall(exports.qbx_core.GetPlayer, exports.qbx_core, source)
         if ok and player then
