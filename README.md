@@ -99,6 +99,11 @@ Open `nex_hotels/config.lua` and set at minimum:
 - `Config.Interact` — `'textui'` (default) or `'target'`
 - `Config.PaymentAccount` — `'bank'` (default) or `'cash'` — the **first**
   account the script tries to charge from. The other is the automatic fallback.
+- `Config.Theme.AccentColor` — recolors the whole UI. The panels are a black +
+  single-accent design; set this to any hex (`'#E11D48'`, `'#0EA5E9'`) or
+  `'R,G,B'` triplet and every accent (headings, buttons, highlights, borders,
+  glows) recolors to match. Text sitting on the accent auto-switches between
+  black/white so it stays readable on any color. Default `'#FFFFFF'` (white).
 
 Everything else has sensible defaults.
 

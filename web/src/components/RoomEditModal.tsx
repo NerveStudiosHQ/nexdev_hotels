@@ -313,7 +313,7 @@ function CoordRow({
       <span className={[
         'inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors shrink-0',
         hasPending
-          ? 'bg-white text-black border-white'
+          ? 'bg-white text-accent-fg border-white'
           : has
             ? 'bg-white/10 text-nex-bright border-white/15'
             : 'bg-nex-elevated text-nex-dim border-nex-border',
@@ -336,7 +336,7 @@ function CoordRow({
               <span className="font-mono text-[11px] tabular-nums text-nex-bright">
                 {fmt(pending)}
               </span>
-              <span className="text-[9px] uppercase tracking-wider text-black bg-white px-1.5 py-px rounded font-bold">
+              <span className="text-[9px] uppercase tracking-wider text-accent-fg bg-white px-1.5 py-px rounded font-bold">
                 pending save
               </span>
               <button
@@ -369,7 +369,7 @@ function CoordRow({
         className={[
           'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors',
           picking
-            ? 'bg-white text-black border-white animate-pulse'
+            ? 'bg-white text-accent-fg border-white animate-pulse'
             : 'bg-white/5 hover:bg-white/15 text-nex-bright border-white/15 disabled:opacity-30 disabled:cursor-not-allowed',
         ].join(' ')}
         title="Walk to position in-game, press E to capture"

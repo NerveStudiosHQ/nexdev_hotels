@@ -141,7 +141,7 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
           <div className="flex items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-nex bg-gradient-accent flex items-center justify-center shadow-glow-accent flex-shrink-0">
-                <FiHome className="w-4 h-4 text-nex-bg" />
+                <FiHome className="w-4 h-4 text-accent-fg" />
               </div>
               <div className="min-w-0">
                 <h2 className="text-[15px] font-semibold text-nex-bright tracking-tight truncate">{hotel.name}</h2>
@@ -232,13 +232,13 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
                     className={[
                       'flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-semibold transition-all',
                       active
-                        ? 'bg-white text-nex-bg shadow-[0_0_0_1px_rgba(255,255,255,0.30),0_4px_10px_-2px_rgba(255,255,255,0.18)]'
+                        ? 'bg-white text-accent-fg shadow-[0_0_0_1px_rgb(var(--nex-accent-rgb)_/_0.30),0_4px_10px_-2px_rgb(var(--nex-accent-rgb)_/_0.18)]'
                         : 'bg-nex-elevated text-nex-text border border-nex-border hover:bg-nex-hover hover:border-nex-border-light',
                     ].join(' ')}>
                     <span>Floor {f}</span>
                     <span className={[
                       'font-mono tabular-nums text-[10px] px-1.5 py-px rounded',
-                      active ? 'bg-black/15 text-nex-bg' : avail === 0 ? 'bg-nex-danger-dim text-nex-danger' : 'bg-white/10 text-nex-bright',
+                      active ? 'bg-black/15 text-accent-fg' : avail === 0 ? 'bg-nex-danger-dim text-nex-danger' : 'bg-white/10 text-nex-bright',
                     ].join(' ')}>{avail}/{list.length}</span>
                   </button>
                 );
@@ -584,7 +584,7 @@ function DaysPickerModal({
               <button key={d} onClick={() => setDays(d)}
                 className={[
                   'flex-1 text-[11px] py-1 rounded font-mono tabular-nums transition-colors',
-                  days === d ? 'bg-white text-nex-bg' : 'bg-nex-elevated text-nex-subtle hover:bg-nex-hover',
+                  days === d ? 'bg-white text-accent-fg' : 'bg-nex-elevated text-nex-subtle hover:bg-nex-hover',
                 ].join(' ')}>
                 {d}d
               </button>
@@ -717,8 +717,8 @@ function RoomTile({ room, taken, blocked, onRent }: {
         className={[
           'absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10',
           taken
-            ? 'bg-nex-danger text-white'
-            : 'bg-white/10 text-nex-bright group-hover:bg-white group-hover:text-nex-bg transition-colors',
+            ? 'bg-nex-danger text-[#fff]'
+            : 'bg-white/10 text-nex-bright group-hover:bg-white group-hover:text-accent-fg transition-colors',
         ].join(' ')}>
         {taken ? <FiLock className="w-2.5 h-2.5" /> : <FiCheck className="w-2.5 h-2.5" />}
       </span>
@@ -743,7 +743,7 @@ function RoomTile({ room, taken, blocked, onRent }: {
       </div>
 
       {taken ? (
-        <span className="relative z-[5] inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.12em] font-extrabold text-white bg-nex-danger px-1.5 py-0.5 rounded self-start">
+        <span className="relative z-[5] inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.12em] font-extrabold text-[#fff] bg-nex-danger px-1.5 py-0.5 rounded self-start">
           <FiLock className="w-2.5 h-2.5" />
           Occupied
         </span>

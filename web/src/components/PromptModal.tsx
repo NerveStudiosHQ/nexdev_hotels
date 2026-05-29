@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FiX } from 'react-icons/fi';
+import { motion } from 'framer-motion';
 
 interface Props {
   title: string;
@@ -34,9 +35,18 @@ export function PromptModal({
   };
 
   return (
-    <div className="absolute inset-0 z-[60] flex items-center justify-center animate-fade-in">
-      <div className="absolute inset-0 bg-black/75" />
-      <div className="relative w-[420px] bg-gradient-panel rounded-nex-lg shadow-modal animate-scale-in overflow-hidden">
+    <div className="absolute inset-0 z-[60] flex items-center justify-center">
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}
+        className="absolute inset-0 bg-black/75"
+        onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
+      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+        className="relative w-[420px] bg-gradient-panel rounded-nex-lg shadow-modal overflow-hidden"
+      >
         <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
 
         <header className="px-5 py-3 border-b border-nex-border flex items-center justify-between">
@@ -58,7 +68,7 @@ export function PromptModal({
             <button onClick={submit} disabled={!value.trim()} className="nex-btn-primary">{confirmLabel}</button>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

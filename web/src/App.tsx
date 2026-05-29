@@ -3,6 +3,7 @@ import type { Hotel, PanelMode } from './types';
 import { useNuiEvent } from './utils/useNuiEvent';
 import { fetchNui } from './utils/fetchNui';
 import { isEnvBrowser } from './utils/misc';
+import { applyAccent } from './utils/theme';
 import { Sidebar } from './components/Sidebar';
 import { HotelDetail } from './components/HotelDetail';
 import { CreateHotelModal } from './components/CreateHotelModal';
@@ -12,6 +13,14 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { PromptModal } from './components/PromptModal';
 import { RentScreen } from './components/RentScreen';
 import { DoorPrompt } from './components/DoorPrompt';
+
+// Server-pushed config: feature flags + the theme accent color.
+type ConfigPayload = {
+  hotelOwnership?: boolean;
+  rentMinDays?: number;
+  rentMaxDays?: number;
+  themeAccent?: string;
+};
 
 const MOCK_HOTELS: Hotel[] = [
   {
@@ -119,15 +128,22 @@ export default function App() {
     rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
   } | null>(null);
 
-  useNuiEvent<{ hotels: Hotel[]; config?: typeof features; mode?: PanelMode }>('open', (data) => {
+  useNuiEvent<{ hotels: Hotel[]; config?: ConfigPayload; mode?: PanelMode }>('open', (data) => {
     setHotels(data?.hotels ?? []);
-    if (data?.config) setFeatures((prev) => ({ ...prev, ...data.config }));
+    if (data?.config) {
+      const { themeAccent, ...flags } = data.config;
+      setFeatures((prev) => ({ ...prev, ...flags }));
+      applyAccent(themeAccent);
+    }
     setMode(data?.mode === 'owner' ? 'owner' : 'admin');
     setSelectedId((data?.hotels ?? [])[0]?.id ?? null);
     setOpen(true);
   });
-  useNuiEvent<typeof features>('config', (data) => {
-    if (data) setFeatures((prev) => ({ ...prev, ...data }));
+  useNuiEvent<ConfigPayload>('config', (data) => {
+    if (!data) return;
+    const { themeAccent, ...flags } = data;
+    setFeatures((prev) => ({ ...prev, ...flags }));
+    applyAccent(themeAccent);
   });
   useNuiEvent<{ hotels: Hotel[] }>('sync', (data) => {
     setHotels(data?.hotels ?? []);
@@ -143,8 +159,9 @@ export default function App() {
     return Object.keys(raw).filter((k) => raw[k]).map(Number).filter((n) => Number.isFinite(n));
   };
 
-  useNuiEvent<{ hotel: Hotel; occupancy: any; rental: any }>('openRent', (data) => {
+  useNuiEvent<{ hotel: Hotel; occupancy: any; rental: any; accent?: string }>('openRent', (data) => {
     if (!data?.hotel) return;
+    applyAccent(data.accent);
     setRentState({ hotel: data.hotel, occupancy: normalizeOccupancy(data.occupancy), rental: data.rental ?? null });
   });
   useNuiEvent<{ hotel: Hotel; occupancy: any }>('syncRent', (data) => {
@@ -256,8 +273,8 @@ export default function App() {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 900px 700px at 50% 28%, rgba(255,255,255,0.06), transparent 65%),' +
-            'radial-gradient(ellipse 600px 500px at 80% 90%, rgba(255,255,255,0.03), transparent 60%)',
+            'radial-gradient(ellipse 900px 700px at 50% 28%, rgb(var(--nex-accent-rgb) / 0.06), transparent 65%),' +
+            'radial-gradient(ellipse 600px 500px at 80% 90%, rgb(var(--nex-accent-rgb) / 0.03), transparent 60%)',
         }}
       />
       {/* Vignette */}

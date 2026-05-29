@@ -165,7 +165,7 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
       </TabButton>
       <span
         className="absolute bottom-0 h-px bg-gradient-to-r from-transparent via-nex-accent to-transparent transition-all duration-300 ease-out-expo"
-        style={{ left: indicator.left, width: indicator.width, boxShadow: '0 0 12px rgba(255,255,255,0.40)' }}
+        style={{ left: indicator.left, width: indicator.width, boxShadow: '0 0 12px rgb(var(--nex-accent-rgb) / 0.40)' }}
       />
     </div>
   );

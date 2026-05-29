@@ -1,5 +1,7 @@
 import type { Hotel, PanelMode } from '../types';
 import { FiPlus, FiX, FiHome, FiChevronRight } from 'react-icons/fi';
+import { motion } from 'framer-motion';
+import { spring } from '../utils/motion';
 
 interface Props {
   hotels: Hotel[];
@@ -19,7 +21,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
       <header className="px-5 py-4 border-b border-nex-border flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-nex bg-gradient-accent flex items-center justify-center shadow-glow-accent">
-            <FiHome className="w-4 h-4 text-nex-bg" />
+            <FiHome className="w-4 h-4 text-accent-fg" />
           </div>
           <div>
             <h1 className="text-[13px] font-semibold text-nex-bright tracking-tight">nex_hotels</h1>
@@ -54,9 +56,12 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
         {hotels.map((h) => {
           const active = h.id === selectedId;
           return (
-            <button
+            <motion.button
               key={h.id}
               onClick={() => onSelect(h.id)}
+              whileHover={{ x: 2 }}
+              whileTap={{ scale: 0.985 }}
+              transition={spring}
               className={[
                 'group w-full text-left px-5 py-3 flex items-center gap-3 relative',
                 'border-b border-nex-border last:border-b-0',
@@ -65,7 +70,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
               ].join(' ')}
             >
               {active && (
-                <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-white shadow-[0_0_10px_rgba(255,255,255,0.55)]" />
+                <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-white shadow-[0_0_10px_rgb(var(--nex-accent-rgb)_/_0.55)]" />
               )}
 
               {/* ID chip */}
@@ -73,7 +78,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
                 className={[
                   'flex-shrink-0 w-7 h-7 rounded-md flex items-center justify-center font-mono text-[11px] tabular-nums font-semibold border',
                   active
-                    ? 'bg-white text-nex-bg border-white'
+                    ? 'bg-white text-accent-fg border-white'
                     : 'bg-nex-elevated text-nex-subtle border-nex-border group-hover:border-nex-border-light',
                 ].join(' ')}
               >
@@ -98,7 +103,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
                   active ? 'text-nex-bright translate-x-0.5' : 'text-nex-dim opacity-0 group-hover:opacity-100'
                 }`}
               />
-            </button>
+            </motion.button>
           );
         })}
       </nav>

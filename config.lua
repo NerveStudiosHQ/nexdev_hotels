@@ -6,6 +6,20 @@ Config.Framework = 'qbox'
 -- Toggle to draw debug zones at every entrance / room door
 Config.Debug = false
 
+-- ─── UI theme ───────────────────────────────────────────────
+-- The in-game panels are a black + single-accent design. By default that
+-- accent is white; set it to ANY color and every accented element (headings,
+-- buttons, highlights, borders, glows) recolors to match. Text that sits on
+-- top of the accent fill auto-switches between black/white for readability,
+-- so any color stays legible.
+--
+-- Accepts a hex string ('#E11D48', '#0EA5E9', '#FFFFFF') or an "R,G,B" triplet
+-- ('225,29,72'). Tip: pick a bright/vivid color — the design is tuned for the
+-- accent to read as a light highlight against the near-black background.
+Config.Theme = {
+    AccentColor = '#FFFFFF',
+}
+
 -- ─── Interaction style ──────────────────────────────────────────
 -- Pick the one your server already uses.
 --   'textui'  → ox_lib showTextUI prompt + key press to interact

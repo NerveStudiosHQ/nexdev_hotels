@@ -465,6 +465,7 @@ clientConfig = function()
         hotelOwnership = Config.HotelOwnership == true,
         rentMinDays    = (Config.Rent and Config.Rent.MinDays) or 1,
         rentMaxDays    = (Config.Rent and Config.Rent.MaxDays) or 30,
+        themeAccent    = (Config.Theme and Config.Theme.AccentColor) or '#FFFFFF',
     }
 end
 

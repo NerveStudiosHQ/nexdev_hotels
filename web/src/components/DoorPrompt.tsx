@@ -31,11 +31,14 @@ export function DoorPrompt({ x, y, locked, scale }: Props) {
       }}
     >
       <div
-        className="flex items-center justify-center font-bold text-white"
+        className="flex items-center justify-center font-bold"
         style={{
           width: `${size}px`,
           height: `${size}px`,
           fontSize: `${fontSize}px`,
+          // Literal white — the keycap is red/green, so the glyph must stay
+          // white for legibility regardless of the configured accent.
+          color: '#ffffff',
           fontFamily: 'Inter, system-ui, sans-serif',
           backgroundColor: baseColor,
           borderRadius: `${Math.round(10 * scale)}px`,

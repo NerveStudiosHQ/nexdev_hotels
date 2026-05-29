@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { FiX } from 'react-icons/fi';
+import { motion } from 'framer-motion';
 
 interface Props {
   title: string;
@@ -17,21 +18,27 @@ export function Modal({ title, subtitle, onClose, children, width = 480 }: Props
   }, [onClose]);
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center animate-fade-in">
+    <div className="absolute inset-0 z-50 flex items-center justify-center">
       {/* Solid layered backdrop — no backdrop-filter (CEF doesn't render it) */}
-      <div className="absolute inset-0 bg-black/75" />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className="absolute inset-0 bg-black/75"
+        onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      />
       <div
         className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 600px 500px at 50% 50%, rgba(255,255,255,0.06), transparent 65%)' }}
+        style={{ background: 'radial-gradient(ellipse 600px 500px at 50% 50%, rgb(var(--nex-accent-rgb) / 0.07), transparent 65%)' }}
       />
 
-      <div
-        className="relative bg-gradient-panel rounded-nex-lg shadow-modal animate-scale-in overflow-hidden"
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+        className="relative nex-panel-sheen bg-gradient-panel rounded-nex-lg shadow-modal overflow-hidden"
         style={{ width }}
       >
-        {/* top accent line */}
-        <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
-
         <header className="px-5 py-4 border-b border-nex-border flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight">{title}</h3>
@@ -40,7 +47,7 @@ export function Modal({ title, subtitle, onClose, children, width = 480 }: Props
           <button onClick={onClose} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
         <div className="p-5">{children}</div>
-      </div>
+      </motion.div>
     </div>
   );
 }

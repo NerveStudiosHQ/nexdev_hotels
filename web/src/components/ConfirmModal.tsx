@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { FiAlertTriangle, FiX } from 'react-icons/fi';
+import { motion } from 'framer-motion';
 
 interface Props {
   title: string;
@@ -26,23 +27,30 @@ export function ConfirmModal({
   }, [onCancel, onConfirm]);
 
   return (
-    <div className="absolute inset-0 z-[60] flex items-center justify-center animate-fade-in">
-      <div className="absolute inset-0 bg-black/80" />
+    <div className="absolute inset-0 z-[60] flex items-center justify-center">
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}
+        className="absolute inset-0 bg-black/80"
+        onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
+      />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background: danger
             ? 'radial-gradient(ellipse 500px 400px at 50% 50%, rgba(248,113,113,0.16), transparent 65%)'
-            : 'radial-gradient(ellipse 500px 400px at 50% 50%, rgba(255,255,255,0.08), transparent 65%)',
+            : 'radial-gradient(ellipse 500px 400px at 50% 50%, rgb(var(--nex-accent-rgb) / 0.08), transparent 65%)',
         }}
       />
 
-      <div
-        className="relative w-[440px] bg-gradient-panel rounded-nex-lg shadow-modal animate-scale-in overflow-hidden"
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+        className="relative w-[440px] bg-gradient-panel rounded-nex-lg overflow-hidden"
         style={{
           boxShadow: danger
             ? '0 30px 60px -12px rgba(0,0,0,0.85), 0 0 0 1px rgba(248,113,113,0.30), 0 0 40px -8px rgba(248,113,113,0.40), inset 0 1px 0 rgba(255,255,255,0.05)'
-            : '0 30px 60px -12px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.18), 0 0 40px -8px rgba(255,255,255,0.18), inset 0 1px 0 rgba(255,255,255,0.05)',
+            : '0 30px 60px -12px rgba(0,0,0,0.85), 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.18), 0 0 40px -8px rgb(var(--nex-accent-rgb) / 0.18), inset 0 1px 0 rgba(255,255,255,0.05)',
         }}
       >
         <span className={`absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent ${danger ? 'via-nex-danger' : 'via-nex-accent'} to-transparent pointer-events-none`} />
@@ -60,7 +68,7 @@ export function ConfirmModal({
             style={{
               boxShadow: danger
                 ? '0 0 24px -2px rgba(248,113,113,0.45), inset 0 0 0 1px rgba(248,113,113,0.30)'
-                : '0 0 24px -2px rgba(255,255,255,0.30), inset 0 0 0 1px rgba(255,255,255,0.20)',
+                : '0 0 24px -2px rgb(var(--nex-accent-rgb) / 0.30), inset 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.20)',
             }}
           >
             <FiAlertTriangle className="w-5 h-5" />
@@ -80,7 +88,7 @@ export function ConfirmModal({
             {confirmLabel}
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -1,8 +1,24 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&family=Roboto+Mono:wght@400;500;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME ACCENT
+   The panel is monochrome (black + one accent). That accent used to be
+   hard-coded white; it's now this variable so server owners can recolor it
+   via Config.Theme.AccentColor. Every text-white / bg-white / border-white
+   utility (and the nex.accent* tokens) follow it.
+     --nex-accent-rgb : the accent, as an "R G B" triplet.
+     --nex-accent-fg  : a readable foreground that sits ON the accent fill
+                        (black for light accents, white for dark) — set at
+                        runtime from the accent's luminance.
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  --nex-accent-rgb: 255 255 255;
+  --nex-accent-fg: 9 9 11;
+}
 
 html { color-scheme: normal !important; }
 
@@ -22,17 +38,19 @@ body {
 p { margin: 0; }
 #root { height: 100%; }
 
-::selection { background: rgba(255,255,255,0.22); color: #fafafa; }
+::selection { background: rgb(var(--nex-accent-rgb) / 0.25); color: #fafafa; }
 
 /* ─── Scrollbars ─────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.07);
+  background: rgb(var(--nex-accent-rgb) / 0.12);
   border-radius: 999px;
   transition: background 0.15s ease;
 }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--nex-accent-rgb) / 0.22); }
+.scrollbar-hide { scrollbar-width: none; -ms-overflow-style: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
 
 /* ─── Form base ──────────────────────────────────────────── */
 input, textarea, select {
@@ -50,27 +68,54 @@ input[type='checkbox'] {
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  border: 1.5px solid rgba(255,255,255,0.16);
+  border: 1.5px solid rgb(var(--nex-accent-rgb) / 0.18);
   background: rgba(255,255,255,0.02);
   position: relative;
   cursor: pointer;
   flex-shrink: 0;
   transition: all 0.15s ease;
 }
-input[type='checkbox']:hover { border-color: rgba(255,255,255,0.45); }
+input[type='checkbox']:hover { border-color: rgb(var(--nex-accent-rgb) / 0.5); }
 input[type='checkbox']:checked {
-  background: #fafafa;
-  border-color: #fafafa;
-  box-shadow: 0 0 12px -2px rgba(255,255,255,0.45);
+  background: rgb(var(--nex-accent-rgb));
+  border-color: rgb(var(--nex-accent-rgb));
+  box-shadow: 0 0 12px -2px rgb(var(--nex-accent-rgb) / 0.5);
 }
 input[type='checkbox']:checked::after {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.5,8 7,11.5 12.5,5'/></svg>");
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
+  /* tick uses the readable accent-fg so it shows on any accent color */
+  background-color: rgb(var(--nex-accent-fg));
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.5,8 7,11.5 12.5,5'/></svg>") center / contain no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.5,8 7,11.5 12.5,5'/></svg>") center / contain no-repeat;
+}
+
+/* ─── Range slider ───────────────────────────────────────── */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(var(--nex-accent-rgb) / 0.1);
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 9999px;
+  background: rgb(var(--nex-accent-rgb));
+  cursor: pointer;
+  box-shadow: 0 0 0 3px #09090b, 0 0 0 4px rgb(var(--nex-accent-rgb) / 0.2);
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px; height: 16px;
+  border-radius: 9999px;
+  background: rgb(var(--nex-accent-rgb));
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 0 0 3px #09090b, 0 0 0 4px rgb(var(--nex-accent-rgb) / 0.2);
 }
 
 @layer components {
@@ -85,16 +130,30 @@ input[type='checkbox']:checked::after {
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
   }
   .nex-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-nex
+    @apply relative overflow-hidden inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-nex
            text-[13px] font-semibold tracking-tight
            transition-all duration-150 ease-out-expo select-none cursor-pointer
-           bg-gradient-to-br from-white to-nex-accent-deep
-           text-nex-bg border border-white/40
-           hover:from-white hover:to-white hover:text-black
            active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
-    box-shadow: 0 0 0 1px rgba(255,255,255,0.18), 0 6px 18px -4px rgba(255,255,255,0.30),
-                inset 0 1px 0 rgba(255,255,255,0.50);
+    background: rgb(var(--nex-accent-rgb));
+    border: 1px solid rgb(var(--nex-accent-rgb));
+    color: rgb(var(--nex-accent-fg));
+    box-shadow: 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.18),
+                0 6px 18px -4px rgb(var(--nex-accent-rgb) / 0.32),
+                inset 0 1px 0 rgba(255,255,255,0.28);
   }
+  .nex-btn-primary:hover { background: rgb(var(--nex-accent-rgb)); color: rgb(var(--nex-accent-fg)); }
+  /* glossy light sweep across the primary button on hover */
+  .nex-btn-primary::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -60%;
+    width: 38%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform: skewX(-18deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .nex-btn-primary:hover::before { animation: nex-btn-sweep 0.7s ease; }
   .nex-btn-danger {
     @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-nex
            text-[13px] font-medium tracking-tight text-nex-danger
@@ -118,8 +177,9 @@ input[type='checkbox']:checked::after {
            transition-all duration-150;
   }
   .nex-input:focus {
-    @apply border-white/40 bg-nex-bg;
-    box-shadow: 0 0 0 3px rgba(255,255,255,0.10);
+    @apply bg-nex-bg;
+    border-color: rgb(var(--nex-accent-rgb) / 0.4);
+    box-shadow: 0 0 0 3px rgb(var(--nex-accent-rgb) / 0.1);
   }
   .nex-label {
     @apply block text-[10px] font-semibold uppercase tracking-[0.08em] text-nex-muted mb-1.5;
@@ -131,16 +191,64 @@ input[type='checkbox']:checked::after {
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.025);
   }
   .nex-card-interactive {
-    @apply nex-card transition-all duration-200 cursor-pointer
-           hover:bg-gradient-card-hover hover:border-white/15;
+    @apply nex-card cursor-pointer;
+    transition: border-color 160ms ease, background-color 160ms ease,
+                box-shadow 240ms ease, transform 240ms cubic-bezier(0.16,1,0.3,1);
   }
   .nex-card-interactive:hover {
-    box-shadow: 0 8px 24px -8px rgba(0,0,0,0.50),
+    border-color: rgb(var(--nex-accent-rgb) / 0.16);
+    background-image: linear-gradient(135deg, #1c1c22 0%, #15151a 100%);
+    box-shadow: 0 14px 30px -16px rgba(0,0,0,0.70),
+                0 0 0 1px rgb(var(--nex-accent-rgb) / 0.12),
                 inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+
+  /* ─── Panel top-edge accent sheen (drop on a relative parent) ─── */
+  .nex-panel-sheen::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 18px; right: 18px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(var(--nex-accent-rgb) / 0.45), transparent);
+    pointer-events: none;
   }
 
   /* ─── Section header ─────────────────────────────────── */
   .nex-section-header {
     @apply text-[10px] font-semibold uppercase tracking-[0.1em] text-nex-muted;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   EFFECTS & MOTION HELPERS
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes nex-shimmer {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(260%); }
+}
+@keyframes nex-btn-sweep {
+  0%   { left: -60%; opacity: 0; }
+  18%  { opacity: 1; }
+  100% { left: 130%; opacity: 0; }
+}
+
+/* Soft, blurred accent glow blob (position + size with Tailwind utils). */
+.nex-glow {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgb(var(--nex-accent-rgb));
+  filter: blur(48px);
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+/* Moving gloss sweep — drop onto a filled progress bar (relative + overflow). */
+.nex-sheen { position: relative; overflow: hidden; }
+.nex-sheen::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+  animation: nex-shimmer 1.5s ease-in-out infinite;
 }

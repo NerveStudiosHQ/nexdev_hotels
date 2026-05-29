@@ -504,6 +504,7 @@ local function openRentMenu(hotel)
             hotel = hotel,
             occupancy = occupancy[hotel.id] or {},
             rental = rentalForUI,
+            accent = (Config.Theme and Config.Theme.AccentColor) or '#FFFFFF',
         },
     })
 end
