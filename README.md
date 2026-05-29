@@ -157,6 +157,37 @@ See [`imports/README.md`](imports/README.md) for the full list and prerequisites
 
 Players see new hotels and rooms instantly — no restart needed.
 
+### 6. Images (hotel & room photos)
+
+Two optional image URLs per hotel — set them in `/hoteladmin` → open the hotel →
+**Details** tab → **Description** section (or the `image` / `room_image` columns
+if you edit the DB directly):
+
+| Field | Where it shows | Recommended size |
+|---|---|---|
+| **Hotel image** | The big banner behind the hotel name in the admin panel **and** the player's front-desk (rent) screen, plus a small thumbnail in the sidebar | **1280 × 720** (16:9) |
+| **Room image** | The per-hotel default room photo | **1280 × 720** (16:9) |
+
+**Sizing tips**
+
+- **Use a landscape 16:9 image, ~1280 × 720.** Anything from ~1024 px up to
+  1920 × 1080 looks crisp; bigger than that is just wasted bandwidth.
+- The banner is displayed **cropped to fill** a wide, short strip (the image is
+  scaled and center-cropped, not squished), so **keep the main subject roughly
+  centred** — the top and bottom edges get trimmed.
+- The sidebar thumbnail is auto-downscaled from the same hotel image, so you
+  **don't** need a separate small version.
+
+**URL requirements**
+
+- Must be a **direct, public image link** ending in `.png`, `.jpg`, `.jpeg`, or
+  `.webp` (e.g. `https://i.imgur.com/abc123.png`) — a link to a gallery *page*
+  won't load. **HTTPS** is recommended.
+- The game client fetches it at runtime, so it has to be reachable from players'
+  machines (a public host / CDN, not `localhost`).
+- Keep it reasonable — **under ~1–2 MB** — so it loads quickly. Leave a field
+  blank to fall back to a clean accent gradient.
+
 ---
 
 ## Configuration reference
