@@ -188,9 +188,9 @@ input[type='range']::-moz-range-thumb {
   .nex-glass {
     background:
       linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012)),
-      rgba(12,12,16,0.72);
+      rgba(11,11,15,0.92);
     border: 1px solid rgb(var(--nex-accent-rgb) / 0.10);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 20px 60px -24px rgba(0,0,0,0.8);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 30px 80px -24px rgba(0,0,0,0.9);
   }
 
   .nex-card {
@@ -242,18 +242,6 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
-/* Drifting aurora blobs for the living backdrop. */
-.nex-aurora-blob {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(80px);
-  pointer-events: none;
-  will-change: transform;
-}
-.nex-aurora-1 { animation: nex-drift-1 22s ease-in-out infinite; }
-.nex-aurora-2 { animation: nex-drift-2 28s ease-in-out infinite; }
-.nex-aurora-3 { animation: nex-drift-3 25s ease-in-out infinite; }
-
 /* Faint moving conic shimmer for headers / heroes. */
 .nex-sheen { position: relative; overflow: hidden; }
 .nex-sheen::after {
@@ -277,16 +265,4 @@ input[type='range']::-moz-range-thumb {
 @keyframes nex-edge-pan {
   0%, 100% { background-position: 0% 0; opacity: 0.5; }
   50%      { background-position: 100% 0; opacity: 1; }
-}
-@keyframes nex-drift-1 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50%      { transform: translate(60px, 40px) scale(1.15); }
-}
-@keyframes nex-drift-2 {
-  0%, 100% { transform: translate(0, 0) scale(1.1); }
-  50%      { transform: translate(-70px, -30px) scale(0.95); }
-}
-@keyframes nex-drift-3 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50%      { transform: translate(40px, -60px) scale(1.2); }
 }
