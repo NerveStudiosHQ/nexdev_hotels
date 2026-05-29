@@ -686,74 +686,64 @@ function RoomTile({ room, taken, blocked, onRent }: {
       whileHover={disabled ? undefined : { scale: 1.04 }}
       whileTap={disabled ? undefined : { scale: 0.97 }}
       className={[
-        'group relative text-left rounded-nex border p-3 will-change-transform',
-        'flex flex-col gap-1.5 overflow-hidden',
+        'group relative text-left rounded-nex border p-3 min-h-[108px] will-change-transform overflow-hidden flex flex-col',
         taken
-          ? 'bg-nex-danger-dim/40 border-nex-danger/40 cursor-not-allowed'
+          ? 'border-nex-danger/35 cursor-not-allowed'
           : blocked
-            ? 'bg-nex-card border-nex-border opacity-50 cursor-not-allowed'
-            : 'nex-card border-nex-border hover:border-white/40 cursor-pointer',
+            ? 'bg-nex-card border-nex-border opacity-50 cursor-not-allowed gap-1.5'
+            : 'nex-card border-nex-border hover:border-white/40 cursor-pointer gap-1.5',
       ].join(' ')}
       style={
         taken
-          ? { boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.30)' }
+          ? { background: 'linear-gradient(150deg, rgba(38,12,13,0.55), rgba(14,8,9,0.62))', boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.24)' }
           : !disabled
             ? { ...tilt.style, boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8), 0 0 22px -12px rgb(var(--nex-accent-rgb) / 0.35), inset 0 1px 0 rgba(255,255,255,0.04)' }
             : undefined
       }
     >
-      {/* Diagonal red bar so "occupied" is visible at a glance even with truncated text */}
-      {taken && (
-        <span
-          aria-hidden
-          className="absolute inset-0 pointer-events-none overflow-hidden"
-        >
-          <span
-            className="absolute left-[-10%] right-[-10%] top-1/2 h-[3px] bg-nex-danger/55"
-            style={{ transform: 'translateY(-50%) rotate(-14deg)' }}
-          />
-        </span>
-      )}
-
-      {/* Top-right status badge */}
-      <span
-        className={[
-          'absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10',
-          taken
-            ? 'bg-nex-danger text-[#fff]'
-            : 'bg-white/10 text-nex-bright group-hover:bg-white group-hover:text-accent-fg transition-colors',
-        ].join(' ')}>
-        {taken ? <FiLock className="w-2.5 h-2.5" /> : <FiCheck className="w-2.5 h-2.5" />}
-      </span>
-
-      <div
-        className={[
-          'text-[12px] font-semibold tracking-tight pr-7 truncate relative z-[5]',
-          taken ? 'text-nex-danger' : 'text-nex-bright',
-        ].join(' ')}
-        style={taken ? { textDecoration: 'line-through', textDecorationColor: '#f87171', textDecorationThickness: '2px' } : undefined}
-      >
-        {room.label}
-      </div>
-      <div
-        className={[
-          'text-[14px] font-bold font-mono tabular-nums relative z-[5]',
-          taken ? 'text-nex-muted' : 'text-nex-bright',
-        ].join(' ')}
-        style={taken ? { textDecoration: 'line-through', textDecorationColor: 'rgba(248,113,113,0.60)', textDecorationThickness: '2px' } : undefined}
-      >
-        ${room.price}<span className="text-[10px] text-nex-dim font-medium ml-0.5">/night</span>
-      </div>
-
       {taken ? (
-        <span className="relative z-[5] inline-flex items-center gap-1 text-[10px] font-bold text-[#fff] bg-nex-danger px-1.5 py-0.5 rounded self-start">
-          <FiLock className="w-2.5 h-2.5" />
-          Occupied
-        </span>
-      ) : features.length > 0 ? (
-        <div className="flex items-center gap-1 text-nex-subtle">{features}</div>
+        <>
+          {/* faint diagonal hazard texture + corner glow */}
+          <span aria-hidden className="absolute inset-0 rounded-nex pointer-events-none opacity-[0.09]"
+            style={{ backgroundImage: 'repeating-linear-gradient(-45deg, #f87171 0px, #f87171 7px, transparent 7px, transparent 15px)' }} />
+          <span aria-hidden className="absolute -top-7 -right-7 w-16 h-16 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(248,113,113,0.32), transparent 70%)' }} />
+
+          <div className="relative z-10 text-[11px] font-semibold text-[#fca5a5] truncate">{room.label}</div>
+
+          <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-1.5">
+            <motion.span
+              initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+              className="w-9 h-9 rounded-full flex items-center justify-center border border-nex-danger/50"
+              style={{ background: 'rgba(248,113,113,0.14)', boxShadow: '0 0 18px -4px rgba(248,113,113,0.55)' }}
+            >
+              <FiLock className="w-4 h-4 text-nex-danger" />
+            </motion.span>
+            <span className="text-[10px] font-bold text-nex-danger tracking-[0.04em]">Occupied</span>
+          </div>
+        </>
       ) : (
-        <span className="text-[9px] text-nex-dim italic">basic</span>
+        <>
+          {/* Top-right available badge */}
+          <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10 bg-white/10 text-nex-bright group-hover:bg-white group-hover:text-accent-fg transition-colors">
+            <FiCheck className="w-2.5 h-2.5" />
+          </span>
+
+          <div className="text-[12px] font-semibold tracking-tight pr-7 truncate relative z-[5] text-nex-bright">
+            {room.label}
+          </div>
+          <div className="text-[14px] font-bold tabular-nums relative z-[5] text-nex-bright">
+            ${room.price}<span className="text-[10px] text-nex-dim font-medium ml-0.5">/night</span>
+          </div>
+
+          {features.length > 0 ? (
+            <div className="flex items-center gap-1 text-nex-subtle">{features}</div>
+          ) : (
+            <span className="text-[9px] text-nex-dim italic">basic</span>
+          )}
+        </>
       )}
     </motion.button>
   );
