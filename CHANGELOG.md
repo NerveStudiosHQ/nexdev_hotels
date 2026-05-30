@@ -3,6 +3,11 @@
 All notable changes to **nex_hotels**. The latest entry here is what gets
 published to the release post, so keep the top section curated.
 
+## v1.0.3-hotfix1 — 2026-05-29
+
+## Fixed
+- **Noisy ESX console log** — the periodic `Gave up trying to attach rental … (no citizenid)` line could spam the server console when a player sat on the loading/character‑selection screen for more than 30s. The message was misleading on ESX (it checks the ESX `identifier`, not a citizenid) and harmless (the `playerLoaded` handler still attaches the rental once the character loads). It's now reworded and gated behind `Config.Debug`, so a normal server stays quiet.
+
 ## v1.0.3 — 2026-05-29
 
 The biggest update yet — a ground-up interface redesign, a fully self-installing

@@ -449,11 +449,15 @@ tryAttachRental = function(source, attempt)
         return
     end
 
-    -- No citizenid yet — character probably still loading. Retry.
+    -- No identifier yet — character probably still loading (multichar/spawn screen). Retry.
     if attempt < 15 then  -- 15 * 2s = 30s window
         SetTimeout(2000, function() tryAttachRental(source, attempt + 1) end)
-    else
-        print(('[nex_hotels] Gave up trying to attach rental for source %d after %d attempts (no citizenid)')
+    elseif Config.Debug then
+        -- Harmless on character frameworks: the framework's playerLoaded handler
+        -- (esx:playerLoaded / QBCore:Server:OnPlayerLoaded / …) attaches the rental
+        -- once the character actually loads. This only means the requestSync poll
+        -- chain expired first (player sat on the load/character screen > 30s).
+        print(('[nex_hotels] No character loaded for source %d after %d attempts — leaving attach to the playerLoaded handler.')
             :format(source, attempt))
     end
 end
