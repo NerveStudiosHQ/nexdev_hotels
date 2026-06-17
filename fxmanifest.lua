@@ -4,12 +4,13 @@ lua54 'yes'
 
 name 'nex_hotels'
 author 'NEX Development | Donk'
-version '1.0.4'
+version '1.0.5'
 description 'Hotel system with in-game admin setup | Multi-Framework'
 
 shared_scripts {
     '@ox_lib/init.lua',
     'config.lua',
+    'locale.lua',
 }
 
 client_scripts {
@@ -29,6 +30,7 @@ files {
     'web/build/index.html',
     'web/build/assets/*.js',
     'web/build/assets/*.css',
+    'locales/*.json',
 }
 
 dependencies {
@@ -38,6 +40,8 @@ dependencies {
 
 escrow_ignore {
     'config.lua',
+    'locale.lua',
+    'locales/*.json',
     'bridge/framework.lua',
     'bridge/sv_framework.lua',
 }
