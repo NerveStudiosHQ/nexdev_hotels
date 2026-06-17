@@ -4,6 +4,7 @@ import type { Hotel, Room } from '../types';
 import { fetchNui } from '../utils/fetchNui';
 import { Aurora } from './Aurora';
 import { useTilt, staggerContainer, fadeUp, spring, useCountUp } from '../utils/motion';
+import { useLocales, fmt } from '../providers/LocaleProvider';
 import {
   FiX, FiHome, FiLock, FiCheck, FiPackage, FiUser, FiCoffee,
   FiChevronLeft, FiChevronRight, FiLogOut, FiPlus, FiMinus, FiClock, FiArchive, FiKey, FiShoppingCart,
@@ -38,6 +39,7 @@ interface KeyEntry {
 }
 
 export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEnabled, onClose, onAskConfirm }: Props) {
+  const { ui } = useLocales();
   const occupiedSet = useMemo(() => new Set<number>(occupancy ?? []), [occupancy]);
   const isTaken = (id: number) => occupiedSet.has(id);
 
@@ -174,21 +176,21 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                 <motion.button
                   whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={spring}
                   onClick={() => onAskConfirm(
-                    'Purchase Hotel',
-                    `Buy ${hotel.name} for $${hotel.retail_price.toLocaleString()}? You'll be the owner and any boss-grade ${hotel.job_name} employee will help manage rooms.`,
+                    ui.confirm_buy_title,
+                    fmt(ui.confirm_buy_msg, { hotel: hotel.name, price: hotel.retail_price.toLocaleString(), job: hotel.job_name ?? '' }),
                     () => { void fetchNui('rentBuyHotel'); },
-                    { confirmLabel: `Pay $${hotel.retail_price.toLocaleString()}` },
+                    { confirmLabel: fmt(ui.confirm_buy_label, { price: hotel.retail_price.toLocaleString() }) },
                   )}
                   className="nex-btn-primary text-[12px] py-1.5 px-3"
-                  title={`This hotel is for sale — locked to job "${hotel.job_name}"`}
+                  title={fmt(ui.buy_for_sale_title, { job: hotel.job_name ?? '' })}
                 >
                   <FiShoppingCart className="w-3.5 h-3.5" />
-                  Buy ${hotel.retail_price.toLocaleString()}
+                  {fmt(ui.btn_buy, { price: hotel.retail_price.toLocaleString() })}
                 </motion.button>
               )}
-              <button onClick={() => fetchNui('rentRecovery')} className="nex-btn text-[12px] py-1.5 px-3" title="Recover items from past rentals">
+              <button onClick={() => fetchNui('rentRecovery')} className="nex-btn text-[12px] py-1.5 px-3" title={ui.btn_recovery_title}>
                 <FiArchive className="w-3.5 h-3.5" />
-                Recovery
+                {ui.btn_recovery}
               </button>
               <motion.button whileHover={{ rotate: 90 }} whileTap={{ scale: 0.9 }} transition={spring} onClick={onClose} className="nex-btn-ghost p-2">
                 <FiX className="w-4 h-4" />
@@ -205,14 +207,14 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                   {hotel.name}
                 </motion.h2>
                 <p className="text-[12px] text-nex-subtle mt-2 flex items-center gap-1.5">
-                  <FiHome className="w-3 h-3 text-nex-accent-soft" /> Front Desk · pick a room to rent
+                  <FiHome className="w-3 h-3 text-nex-accent-soft" /> {ui.rent_subtitle}
                 </p>
               </div>
 
               {/* compact stat strip */}
               <div className="flex items-stretch gap-2 shrink-0">
-                <HeroStat label="Available" value={availableCount} total={totalRooms} tone={availableCount > 0 ? 'good' : 'muted'} />
-                <HeroStat label="Occupied" value={occupiedCount} total={totalRooms} tone={occupiedCount > 0 ? 'warn' : 'muted'} />
+                <HeroStat label={ui.stat_available} value={availableCount} total={totalRooms} tone={availableCount > 0 ? 'good' : 'muted'} />
+                <HeroStat label={ui.stat_occupied} value={occupiedCount} total={totalRooms} tone={occupiedCount > 0 ? 'warn' : 'muted'} />
                 <HeroPrice min={minPrice} max={maxPrice} />
               </div>
             </div>
@@ -231,10 +233,10 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                 onManageKeys={() => openKeys(room)}
                 onCheckout={() => {
                   onAskConfirm(
-                    'Check Out',
-                    `Check out of ${room.label}? You'll lose access to this room and the remaining time.`,
+                    ui.confirm_checkout_title,
+                    fmt(ui.confirm_checkout_msg, { room: room.label }),
                     () => { void fetchNui('rentCheckout', { roomId: room.id }); },
-                    { confirmLabel: 'Check Out', danger: true },
+                    { confirmLabel: ui.btn_checkout, danger: true },
                   );
                 }}
               />
@@ -262,7 +264,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                         ? 'bg-white text-accent-fg shadow-[0_0_0_1px_rgb(var(--nex-accent-rgb)_/_0.30),0_4px_10px_-2px_rgb(var(--nex-accent-rgb)_/_0.18)]'
                         : 'bg-nex-elevated text-nex-text border border-nex-border hover:bg-nex-hover hover:border-nex-border-light',
                     ].join(' ')}>
-                    <span>Floor {f}</span>
+                    <span>{ui.floor_label} {f}</span>
                     <span className={[
                       'font-mono tabular-nums text-[10px] px-1.5 py-px rounded',
                       active ? 'bg-black/15 text-accent-fg' : avail === 0 ? 'bg-nex-danger-dim text-nex-danger' : 'bg-white/10 text-nex-bright',
@@ -278,15 +280,15 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
             <span className="w-px h-4 bg-nex-border mx-1" />
             <label className="inline-flex items-center gap-1.5 text-[11px] text-nex-text cursor-pointer flex-shrink-0">
               <input type="checkbox" checked={hideOccupied} onChange={(e) => setHideOccupied(e.target.checked)} />
-              <span>Hide occupied</span>
+              <span>{ui.hide_occupied}</span>
             </label>
           </div>
         )}
 
         <div className="flex-1 overflow-y-auto p-5 scrollbar-hide">
-          {totalRooms === 0 && <EmptyState title="No rooms available" subtitle="This hotel hasn't been set up yet." />}
+          {totalRooms === 0 && <EmptyState title={ui.empty_no_rooms_title} subtitle={ui.empty_no_rooms_sub} />}
           {totalRooms > 0 && visibleRooms.length === 0 && (
-            <EmptyState title="No matches" subtitle="Try unchecking 'Hide occupied' or pick another floor." />
+            <EmptyState title={ui.empty_no_match_title} subtitle={ui.empty_no_match_sub} />
           )}
           {visibleRooms.length > 0 && (
             <motion.div
@@ -309,26 +311,26 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
 
         <footer className="px-5 py-2.5 border-t border-nex-border bg-nex-bg/40 flex items-center justify-between text-[10px] text-nex-muted">
           <div className="flex items-center gap-3">
-            <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">←</span> <span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">→</span> floor</span>
-            <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">Esc</span> close</span>
+            <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">←</span> <span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">→</span> {ui.footer_floor}</span>
+            <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">Esc</span> {ui.footer_close}</span>
           </div>
           <div>
             {atHotelLimit
               ? (perHotelLimit > 1
-                  ? `Room limit reached (${myRoomsHere.length}/${perHotelLimit})`
-                  : 'You already have a room here')
+                  ? fmt(ui.footer_limit_reached, { count: myRoomsHere.length, max: perHotelLimit })
+                  : ui.footer_limit_reached_one)
               : perHotelLimit > 1
-                ? `Click a room to rent · up to ${perHotelLimit} here (${myRoomsHere.length}/${perHotelLimit})`
-                : 'Click any room to rent'}
+                ? fmt(ui.footer_rent_upto, { max: perHotelLimit, count: myRoomsHere.length })
+                : ui.footer_click_rent}
           </div>
         </footer>
 
         {rentingRoom && (
           <DaysPickerModal
-            title={`Rent ${rentingRoom.label}`}
-            subtitle={`$${rentingRoom.price.toLocaleString()} per night`}
+            title={fmt(ui.days_rent_title, { room: rentingRoom.label })}
+            subtitle={fmt(ui.days_per_night_sub, { price: rentingRoom.price.toLocaleString() })}
             pricePerNight={rentingRoom.price}
-            confirmLabel="Rent"
+            confirmLabel={ui.btn_rent}
             onCancel={() => setRentingRoom(null)}
             onConfirm={(days) => {
               void fetchNui('rentRoom', { hotelId: hotel.id, roomId: rentingRoom.id, days });
@@ -339,11 +341,11 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
 
         {extendRoom && (
           <DaysPickerModal
-            title={`Extend ${extendRoom.room.label}`}
-            subtitle={`$${extendRoom.room.price.toLocaleString()} per night · current expiry ${formatExpiryShort(extendRoom.expiresAt)}`}
+            title={fmt(ui.days_extend_title, { room: extendRoom.room.label })}
+            subtitle={fmt(ui.days_extend_sub, { price: extendRoom.room.price.toLocaleString(), expiry: extendRoom.expiresAt ? formatRemaining(extendRoom.expiresAt) : ui.expiry_never })}
             pricePerNight={extendRoom.room.price}
             currentExpiresAt={extendRoom.expiresAt}
-            confirmLabel="Extend"
+            confirmLabel={ui.btn_extend}
             onCancel={() => setExtendRoom(null)}
             onConfirm={(days) => {
               void fetchNui('rentExtend', { roomId: extendRoom.room.id, days });
@@ -379,13 +381,14 @@ function KeyManagerModal({
   onRefresh: () => Promise<void>;
   onClose: () => void;
 }) {
+  const { ui } = useLocales();
   const [playerId, setPlayerId] = useState('');
   const [busy, setBusy] = useState(false);
 
   const giveKey = async () => {
     const id = Number(playerId);
     if (!Number.isInteger(id) || id <= 0) {
-      onMessage({ text: 'Enter a valid player ID.', type: 'error' });
+      onMessage({ text: ui.keys_enter_valid_id, type: 'error' });
       return;
     }
     setBusy(true);
@@ -393,10 +396,10 @@ function KeyManagerModal({
     setBusy(false);
     if (res?.ok) {
       setPlayerId('');
-      onMessage({ text: res.message ?? 'Room key given.', type: 'success' });
+      onMessage({ text: res.message ?? ui.keys_given, type: 'success' });
       await onRefresh();
     } else {
-      onMessage({ text: res?.message ?? 'Could not give that key.', type: 'error' });
+      onMessage({ text: res?.message ?? ui.keys_give_failed, type: 'error' });
     }
   };
 
@@ -405,10 +408,10 @@ function KeyManagerModal({
     const res = await fetchNui<{ ok?: boolean; message?: string }>('rentRemoveKey', { roomId: room.id, identifier });
     setBusy(false);
     if (res?.ok) {
-      onMessage({ text: res.message ?? 'Room key removed.', type: 'success' });
+      onMessage({ text: res.message ?? ui.keys_removed, type: 'success' });
       await onRefresh();
     } else {
-      onMessage({ text: res?.message ?? 'Could not remove that key.', type: 'error' });
+      onMessage({ text: res?.message ?? ui.keys_remove_failed, type: 'error' });
     }
   };
 
@@ -420,14 +423,14 @@ function KeyManagerModal({
 
         <header className="px-5 py-3 border-b border-nex-border flex items-center justify-between">
           <div>
-            <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight">Room Keys</h3>
+            <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight">{ui.keys_title}</h3>
             <p className="text-[11px] text-nex-muted mt-0.5">{room.label}</p>
           </div>
           <button onClick={onClose} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
 
         <div className="p-5">
-          <label className="nex-label">Player ID</label>
+          <label className="nex-label">{ui.keys_player_id}</label>
           <div className="flex gap-2">
             <input
               type="number"
@@ -435,12 +438,12 @@ function KeyManagerModal({
               value={playerId}
               onChange={(e) => setPlayerId(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void giveKey(); }}
-              placeholder="Server ID"
+              placeholder={ui.keys_player_id_ph}
               className="nex-input flex-1 font-mono tabular-nums"
               autoFocus
             />
             <button onClick={giveKey} disabled={busy} className="nex-btn-primary px-4">
-              <FiKey className="w-3.5 h-3.5" /> Give
+              <FiKey className="w-3.5 h-3.5" /> {ui.keys_give}
             </button>
           </div>
 
@@ -457,17 +460,17 @@ function KeyManagerModal({
 
           <div className="mt-5">
             <div className="flex items-center justify-between mb-2">
-              <div className="nex-section-header">Active Keys</div>
+              <div className="nex-section-header">{ui.keys_active}</div>
               <button onClick={() => { void onRefresh(); }} disabled={loading || busy} className="nex-btn-ghost text-[11px] py-1">
-                Refresh
+                {ui.keys_refresh}
               </button>
             </div>
 
             <div className="rounded-nex border border-nex-border bg-nex-card overflow-hidden">
               {loading ? (
-                <div className="px-4 py-6 text-center text-[12px] text-nex-muted">Loading keys...</div>
+                <div className="px-4 py-6 text-center text-[12px] text-nex-muted">{ui.keys_loading}</div>
               ) : keys.length === 0 ? (
-                <div className="px-4 py-6 text-center text-[12px] text-nex-muted">No one else has a key to this room.</div>
+                <div className="px-4 py-6 text-center text-[12px] text-nex-muted">{ui.keys_none}</div>
               ) : (
                 keys.map((key) => (
                   <div key={key.identifier} className="px-4 py-3 border-b border-nex-border last:border-b-0 flex items-center gap-3">
@@ -475,14 +478,14 @@ function KeyManagerModal({
                       <FiUser className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-semibold text-nex-bright truncate">{key.name || 'Unknown Player'}</div>
+                      <div className="text-[13px] font-semibold text-nex-bright truncate">{key.name || ui.keys_unknown_player}</div>
                       <div className="text-[10px] text-nex-muted font-mono truncate">{key.identifier}</div>
                     </div>
                     <span className={['text-[10px] font-semibold', key.online ? 'text-nex-bright' : 'text-nex-muted'].join(' ')}>
-                      {key.online ? 'Online' : 'Offline'}
+                      {key.online ? ui.keys_online : ui.keys_offline}
                     </span>
                     <button onClick={() => { void removeKey(key.identifier); }} disabled={busy} className="nex-btn-danger text-[11px] py-1 px-2.5">
-                      Remove
+                      {ui.keys_remove}
                     </button>
                   </div>
                 ))
@@ -498,7 +501,9 @@ function KeyManagerModal({
 /* ─── live countdown banner ─────────────────────────────── */
 function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
   { room: Room; expiresAt: number | null; onExtend: () => void; onManageKeys: () => void; onCheckout: () => void }) {
+  const { ui } = useLocales();
   const remaining = useCountdown(expiresAt);
+  const [bannerPre, bannerPost] = ui.banner_renting.split('{room}');
 
   // Visually flash the banner whenever the expiry changes (rent / extend) so
   // the player gets immediate confirmation the timer was updated.
@@ -523,10 +528,10 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
     >
       <FiCheck className="w-3.5 h-3.5 flex-shrink-0" />
       <span className="flex-1">
-        You're renting <span className="font-semibold">{room.label}</span>.
+        {bannerPre}<span className="font-semibold">{room.label}</span>{bannerPost}
         {expiresAt && (
           <>
-            {' '}Expires in{' '}
+            {' '}{ui.banner_expires_in}{' '}
             <span
               className={[
                 'font-mono font-semibold tabular-nums transition-colors duration-700',
@@ -540,13 +545,13 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
         )}
       </span>
       <button onClick={onExtend} className="nex-btn-primary text-[11px] py-1 px-2.5">
-        <FiClock className="w-3 h-3" /> Extend
+        <FiClock className="w-3 h-3" /> {ui.btn_extend}
       </button>
       <button onClick={onManageKeys} className="nex-btn text-[11px] py-1 px-2.5">
-        <FiKey className="w-3 h-3" /> Keys
+        <FiKey className="w-3 h-3" /> {ui.btn_keys}
       </button>
       <button onClick={onCheckout} className="nex-btn-danger text-[11px] py-1 px-2.5">
-        <FiLogOut className="w-3 h-3" /> Check Out
+        <FiLogOut className="w-3 h-3" /> {ui.btn_checkout}
       </button>
     </div>
   );
@@ -564,6 +569,7 @@ function DaysPickerModal({
   onCancel: () => void;
   onConfirm: (days: number) => void;
 }) {
+  const { ui } = useLocales();
   const [days, setDays] = useState(1);
   const total = days * pricePerNight;
   const newExpiresAt = currentExpiresAt
@@ -596,7 +602,7 @@ function DaysPickerModal({
         </header>
 
         <div className="p-5">
-          <label className="nex-label">How many days?</label>
+          <label className="nex-label">{ui.days_question}</label>
           <div className="flex items-stretch gap-2">
             <button
               onClick={() => setDays((d) => clamp(d - 1))}
@@ -635,18 +641,18 @@ function DaysPickerModal({
 
           {/* Summary */}
           <div className="mt-4 rounded-nex border border-nex-border bg-nex-card divide-y divide-nex-border">
-            <SumRow k="Per night" v={`$${pricePerNight.toLocaleString()}`} />
-            <SumRow k={`× ${days} day${days === 1 ? '' : 's'}`} v={`$${total.toLocaleString()}`} highlight />
+            <SumRow k={ui.days_per_night_row} v={`$${pricePerNight.toLocaleString()}`} />
+            <SumRow k={fmt(ui.days_count_row, { days })} v={`$${total.toLocaleString()}`} highlight />
             <SumRow
-              k={currentExpiresAt ? 'New expiry' : 'Expires'}
+              k={currentExpiresAt ? ui.days_new_expiry : ui.days_expires}
               v={formatAbsolute(newExpiresAt)}
             />
           </div>
 
           <div className="mt-4 flex gap-2">
-            <button onClick={onCancel} className="nex-btn flex-1">Cancel</button>
+            <button onClick={onCancel} className="nex-btn flex-1">{ui.btn_cancel}</button>
             <button onClick={() => onConfirm(days)} className="nex-btn-primary flex-1">
-              {confirmLabel} for ${total.toLocaleString()}
+              {fmt(ui.confirm_for_amount, { label: confirmLabel, total: total.toLocaleString() })}
             </button>
           </div>
         </div>
@@ -682,11 +688,12 @@ function HeroStat({ label, value, total, tone }: {
 }
 
 function HeroPrice({ min, max }: { min: number; max: number }) {
+  const { ui } = useLocales();
   const has = min !== Infinity && max !== 0;
   const same = min === max;
   return (
     <div className="nex-glass rounded-[14px] px-3.5 py-2 min-w-[92px] text-center">
-      <div className="text-[10px] font-semibold text-nex-muted">{has && !same ? 'From' : 'Price'}</div>
+      <div className="text-[10px] font-semibold text-nex-muted">{has && !same ? ui.price_from : ui.price_label}</div>
       <div className="text-[19px] font-extrabold tabular-nums text-nex-bright leading-none mt-1">
         {has ? `$${min.toLocaleString()}` : '—'}
       </div>
@@ -698,6 +705,7 @@ function HeroPrice({ min, max }: { min: number; max: number }) {
 function RoomTile({ room, taken, owned, blocked, onRent }: {
   room: Room; taken: boolean; owned?: boolean; blocked: boolean; onRent: () => void;
 }) {
+  const { ui } = useLocales();
   const disabled = owned || taken || blocked;
   const tilt = useTilt(9);
   const features = [
@@ -743,7 +751,7 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
               style={{ background: 'rgb(var(--nex-accent-rgb) / 0.14)' }}>
               <FiKey className="w-4 h-4 text-nex-accent-soft" />
             </span>
-            <span className="text-[10px] font-bold text-nex-accent-soft tracking-[0.04em]">Yours</span>
+            <span className="text-[10px] font-bold text-nex-accent-soft tracking-[0.04em]">{ui.tile_yours}</span>
           </div>
         </>
       ) : taken ? (
@@ -766,7 +774,7 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
             >
               <FiLock className="w-4 h-4 text-nex-danger" />
             </motion.span>
-            <span className="text-[10px] font-bold text-nex-danger tracking-[0.04em]">Occupied</span>
+            <span className="text-[10px] font-bold text-nex-danger tracking-[0.04em]">{ui.tile_occupied}</span>
           </div>
         </>
       ) : (
@@ -780,13 +788,13 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
             {room.label}
           </div>
           <div className="text-[14px] font-bold tabular-nums relative z-[5] text-nex-bright">
-            ${room.price}<span className="text-[10px] text-nex-dim font-medium ml-0.5">/night</span>
+            ${room.price}<span className="text-[10px] text-nex-dim font-medium ml-0.5">{ui.per_night}</span>
           </div>
 
           {features.length > 0 ? (
             <div className="flex items-center gap-1 text-nex-subtle">{features}</div>
           ) : (
-            <span className="text-[9px] text-nex-dim italic">basic</span>
+            <span className="text-[9px] text-nex-dim italic">{ui.tile_basic}</span>
           )}
         </>
       )}
@@ -824,11 +832,6 @@ function formatRemaining(expiresAtUnix?: number | null): string {
   if (d > 0) return `${d}d ${h.toString().padStart(2, '0')}h ${m.toString().padStart(2, '0')}m`;
   if (h > 0) return `${h}h ${m.toString().padStart(2, '0')}m ${s.toString().padStart(2, '0')}s`;
   return `${m}m ${s.toString().padStart(2, '0')}s`;
-}
-
-function formatExpiryShort(expiresAtUnix?: number | null): string {
-  if (!expiresAtUnix) return 'never';
-  return formatRemaining(expiresAtUnix);
 }
 
 function formatAbsolute(unix: number): string {

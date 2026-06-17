@@ -3,6 +3,14 @@ Config = {}
 ---@type 'qbox'|'esx'|'qbcore'|'ox'
 Config.Framework = 'qbox'
 
+-- ─── Language ───────────────────────────────────────────────
+-- Which locales/<code>.json file the script (notifications, prompts, rent UI)
+-- reads its text from. "en" → locales/en.json. Ships with English ("en") and
+-- Spanish ("es"). To add a language, copy locales/en.json to locales/<code>.json,
+-- translate the values, set this to that <code>, and restart. Any key a
+-- translation leaves out falls back to English, so nothing renders blank.
+Config.Locale = 'en'
+
 -- Toggle to draw debug zones at every entrance / room door
 Config.Debug = false
 

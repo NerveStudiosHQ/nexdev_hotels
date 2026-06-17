@@ -39,6 +39,9 @@ sync to every connected player.
   between TextUI and ox_target via a single config flag
 - **Bundled SQL imports** for three popular interiors (Opium Nights, Richards
   Cortez Motel, V Hotel) — drop-in for customers who own those MLOs/IPLs
+- **JSON locales** — all notifications, prompts and the rent UI read from
+  `locales/<code>.json`. Ships with English + Spanish; add a language by copying
+  `locales/en.json`, translating it, and pointing `Config.Locale` at it
 
 ---
 
@@ -197,6 +200,7 @@ All options live in `config.lua` with inline comments. Highlights:
 | Key | Default | Notes |
 |---|---|---|
 | `Config.Framework` | `'qbox'` | One of `qbox`, `qbcore`, `esx`, `ox` |
+| `Config.Locale` | `'en'` | Language for notifications, prompts and the rent UI. Maps to `locales/<code>.json`. Ships with `en` + `es`; add your own by copying `locales/en.json`. Missing keys fall back to English |
 | `Config.Debug` | `false` | Draws ox_target zone outlines and prints extra logs |
 | `Config.Interact` | `'textui'` | `'textui'` or `'target'` — applies to **front desks, elevators, in-room items**. Doors always use the floating [E] keycap regardless |
 | `Config.InteractKey` | `38` (E) | Key code for textui interactions |

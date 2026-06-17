@@ -37,6 +37,7 @@ end)
 local function openNui()
     nuiOpen = true
     SetNuiFocus(true, true)
+    SendNUIMessage({ action = 'setLocale', data = LocaleUI() })
     SendNUIMessage({
         action = 'open',
         data = { hotels = snapshot(), config = clientConfig, mode = nuiMode },

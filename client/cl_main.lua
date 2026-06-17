@@ -553,6 +553,7 @@ local function openRentMenu(hotel)
     end
 
     SetNuiFocus(true, true)
+    SendNUIMessage({ action = 'setLocale', data = LocaleUI() })
     SendNUIMessage({
         action = 'openRent',
         data = {
@@ -604,7 +605,7 @@ end)
 RegisterNUICallback('rentManageKeys', function(data, cb)
     local roomId = data and tonumber(data.roomId)
     if not rentHotelId or not roomId or not (myRentals[rentHotelId] and myRentals[rentHotelId][roomId]) then
-        cb({ ok = false, message = 'Only the room renter can manage keys.' })
+        cb({ ok = false, message = L('notify.only_renter_manage_keys') })
         return
     end
     local keys = lib.callback.await('nex_hotels:server:listKeys', false, rentHotelId, roomId)
@@ -614,22 +615,22 @@ end)
 RegisterNUICallback('rentGiveKey', function(data, cb)
     local roomId = data and tonumber(data.roomId)
     if not rentHotelId or not roomId then
-        cb({ ok = false, message = 'No room selected.' })
+        cb({ ok = false, message = L('notify.no_room_selected') })
         return
     end
     local playerId = data and tonumber(data.playerId)
     local result = lib.callback.await('nex_hotels:server:giveKeyById', false, rentHotelId, roomId, playerId)
-    cb(result or { ok = false, message = 'Could not give that key.' })
+    cb(result or { ok = false, message = L('notify.give_key_failed') })
 end)
 
 RegisterNUICallback('rentRemoveKey', function(data, cb)
     local roomId = data and tonumber(data.roomId)
     if not rentHotelId or not roomId then
-        cb({ ok = false, message = 'No room selected.' })
+        cb({ ok = false, message = L('notify.no_room_selected') })
         return
     end
     local result = lib.callback.await('nex_hotels:server:removeKeyByIdentifier', false, rentHotelId, roomId, data and data.identifier)
-    cb(result or { ok = false, message = 'Could not remove that key.' })
+    cb(result or { ok = false, message = L('notify.remove_key_failed') })
 end)
 
 RegisterNUICallback('rentBuyHotel', function(_, cb)
@@ -649,14 +650,14 @@ RegisterNUICallback('rentRecovery', function(_, cb)
         Wait(50)
         exports.ox_inventory:openInventory('stash', sid)
     else
-        lib.notify({ description = 'Recovery locker unavailable.', type = 'error' })
+        lib.notify({ description = L('notify.recovery_unavailable'), type = 'error' })
     end
     cb({ ok = true })
 end)
 
 RegisterCommand('hotelkeys', function()
     if not rentOpen then
-        lib.notify({ description = 'Open the hotel front desk to manage keys.', type = 'error' })
+        lib.notify({ description = L('notify.open_front_desk_keys'), type = 'error' })
     end
 end, false)
 
@@ -675,7 +676,7 @@ local function openFloorMenu(hotel, elevator, currentStopId)
         end
     end
     if #options == 0 then
-        options[#options + 1] = { title = 'No other floors set', disabled = true }
+        options[#options + 1] = { title = L('prompt.no_other_floors'), disabled = true }
     end
     lib.registerContext({
         id = 'nex_hotels_elevator',
@@ -690,13 +691,13 @@ end
 local function openMinibar(hotel, room)
     local shopId = lib.callback.await('nex_hotels:server:openMinibar', false, hotel.id, room.id)
     if not shopId then
-        lib.notify({ description = 'You can\'t use this.', type = 'error' })
+        lib.notify({ description = L('notify.cant_use'), type = 'error' })
         return
     end
     if GetResourceState('ox_inventory') == 'started' then
         exports.ox_inventory:openInventory('shop', { type = shopId, id = 1 })
     else
-        lib.notify({ description = 'No inventory resource detected.', type = 'error' })
+        lib.notify({ description = L('notify.no_inventory'), type = 'error' })
     end
 end
 
@@ -705,20 +706,20 @@ local function openClothing(hotel, room)
     if GetResourceState('illenium-appearance') == 'started' then
         TriggerEvent('illenium-appearance:client:openOutfitMenu')
     else
-        lib.notify({ description = 'No clothing resource detected.', type = 'error' })
+        lib.notify({ description = L('notify.no_clothing'), type = 'error' })
     end
 end
 
 local function openStash(hotel, room, kind)
     local stash = lib.callback.await('nex_hotels:server:openStash', false, hotel.id, room.id, kind)
     if not stash then
-        lib.notify({ description = 'You can\'t open this.', type = 'error' })
+        lib.notify({ description = L('notify.cant_open'), type = 'error' })
         return
     end
     if GetResourceState('ox_inventory') == 'started' then
         exports.ox_inventory:openInventory('stash', stash)
     else
-        lib.notify({ description = 'No inventory resource detected.', type = 'error' })
+        lib.notify({ description = L('notify.no_inventory'), type = 'error' })
     end
 end
 
@@ -759,13 +760,13 @@ CreateThread(function()
                     if hotel and room then
                         local promptText, action
                         if room.storage and distSq(room.storage, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                            promptText, action = '[E] Open Storage', function() openStash(hotel, room, 'storage') end
+                            promptText, action = L('prompt.open_storage'), function() openStash(hotel, room, 'storage') end
                         elseif room.safe and distSq(room.safe, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                            promptText, action = '[E] Open Safe', function() openStash(hotel, room, 'safe') end
+                            promptText, action = L('prompt.open_safe'), function() openStash(hotel, room, 'safe') end
                         elseif room.clothing and distSq(room.clothing, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                            promptText, action = '[E] Change Clothes', function() openClothing(hotel, room) end
+                            promptText, action = L('prompt.change_clothes'), function() openClothing(hotel, room) end
                         elseif room.minibar and distSq(room.minibar, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                            promptText, action = '[E] Minibar', function() openMinibar(hotel, room) end
+                            promptText, action = L('prompt.minibar'), function() openMinibar(hotel, room) end
                         end
 
                         if promptText then
@@ -787,7 +788,7 @@ CreateThread(function()
             for _, hotel in ipairs(hotels) do
                 if distSq(hotel.entrance, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
                     sleep = 0; handled = true
-                    showPrompt(('[E] %s — Front Desk'):format(hotel.name))
+                    showPrompt(L('prompt.front_desk', hotel.name))
                     if IsControlJustReleased(0, Config.InteractKey) then
                         hidePrompt(); openRentMenu(hotel)
                     end
@@ -803,7 +804,7 @@ CreateThread(function()
                             for _, stop in ipairs(elev.stops or {}) do
                                 if distSq(stop.coords, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
                                     sleep = 0; handled = true
-                                    showPrompt(('[E] %s — %s'):format(elev.name, stop.label))
+                                    showPrompt(L('prompt.elevator', elev.name, stop.label))
                                     if IsControlJustReleased(0, Config.InteractKey) then
                                         hidePrompt(); openFloorMenu(hotel, elev, stop.id)
                                     end
@@ -959,7 +960,7 @@ end)
 RegisterCommand('togglehotellock', function()
     local access = buildRoomAccess()
     if not next(access) then
-        lib.notify({ description = 'You don\'t have a rented room.', type = 'error' })
+        lib.notify({ description = L('notify.no_rented_room'), type = 'error' })
         return
     end
 
@@ -989,7 +990,7 @@ RegisterCommand('togglehotellock', function()
     end
 
     if not targetHotelId then
-        lib.notify({ description = 'Get closer to your room\'s door.', type = 'error' })
+        lib.notify({ description = L('notify.get_closer_door'), type = 'error' })
         return
     end
     TriggerServerEvent('nex_hotels:server:toggleDoorLock', targetHotelId, targetRoomId)

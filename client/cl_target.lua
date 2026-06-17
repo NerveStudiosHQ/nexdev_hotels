@@ -59,7 +59,7 @@ CreateThread(function()
                     hotel.entrance, vec3(2.0, 2.0, 2.5), {
                         {
                             name = ('nex_hotel_front_%d'):format(hotel.id),
-                            label = ('%s — Front Desk'):format(hotel.name),
+                            label = L('target.front_desk', hotel.name),
                             icon = 'fa-solid fa-bell-concierge',
                             distance = 2.0,
                             onSelect = function()
@@ -184,22 +184,22 @@ CreateThread(function()
 
         add(room.storage,  vec3(1.4, 1.4, 2.0),
             ('nex_hotel_storage_%d_%d'):format(hotel.id, room.id),
-            'Open Storage', 'fa-solid fa-box',
+            L('target.open_storage'), 'fa-solid fa-box',
             function() TriggerEvent('nex_hotels:internal:openStash', hotel.id, room.id, 'storage') end)
 
         add(room.safe,     vec3(1.2, 1.2, 1.8),
             ('nex_hotel_safe_%d_%d'):format(hotel.id, room.id),
-            'Open Safe', 'fa-solid fa-lock',
+            L('target.open_safe'), 'fa-solid fa-lock',
             function() TriggerEvent('nex_hotels:internal:openStash', hotel.id, room.id, 'safe') end)
 
         add(room.clothing, vec3(1.4, 1.4, 2.2),
             ('nex_hotel_cloth_%d_%d'):format(hotel.id, room.id),
-            'Wardrobe', 'fa-solid fa-shirt',
+            L('target.wardrobe'), 'fa-solid fa-shirt',
             function() TriggerEvent('nex_hotels:internal:openClothing', hotel.id, room.id) end)
 
         add(room.minibar,  vec3(1.4, 1.4, 1.8),
             ('nex_hotel_mini_%d_%d'):format(hotel.id, room.id),
-            'Minibar', 'fa-solid fa-mug-hot',
+            L('target.minibar'), 'fa-solid fa-mug-hot',
             function() TriggerEvent('nex_hotels:internal:openMinibar', hotel.id, room.id) end)
 
         interiorZoneIdsByHotel[hotelId] = interiorZoneIdsByHotel[hotelId] or {}
