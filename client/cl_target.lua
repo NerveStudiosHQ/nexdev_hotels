@@ -119,8 +119,10 @@ CreateThread(function()
             if not mine[hotelId] then clearOneMyRoomZone(hotelId) end
         end
         -- Add / refresh active ones
-        for hotelId, r in pairs(mine) do
-            addMyRoomZoneFor(hotelId, r.roomId)
+        for hotelId, rooms in pairs(mine) do
+            for roomId in pairs(rooms) do
+                addMyRoomZoneFor(hotelId, roomId)
+            end
         end
     end
 
@@ -128,15 +130,25 @@ CreateThread(function()
     -- One zone-set per rented hotel: storage, safe, wardrobe, minibar.
     -- canInteract gates by current rental ownership so other players walking
     -- through the room never see the options.
-    local interiorZoneIdsByHotel = {}  -- [hotelId] = { zoneId, zoneId, ... }
+    local interiorZoneIdsByHotel = {}  -- [hotelId][roomId] = { zoneId, zoneId, ... }
 
-    local function clearInteriorFor(hotelId)
-        local list = interiorZoneIdsByHotel[hotelId]
-        if not list then return end
+    local function removeZoneList(list)
         for _, id in ipairs(list) do
             pcall(exports.ox_target.removeZone, exports.ox_target, id)
         end
-        interiorZoneIdsByHotel[hotelId] = nil
+    end
+
+    -- Clear one room's interior zones, or (roomId nil) every room at the hotel.
+    local function clearInteriorFor(hotelId, roomId)
+        local byRoom = interiorZoneIdsByHotel[hotelId]
+        if not byRoom then return end
+        if roomId ~= nil then
+            if byRoom[roomId] then removeZoneList(byRoom[roomId]); byRoom[roomId] = nil end
+            if next(byRoom) == nil then interiorZoneIdsByHotel[hotelId] = nil end
+        else
+            for _, list in pairs(byRoom) do removeZoneList(list) end
+            interiorZoneIdsByHotel[hotelId] = nil
+        end
     end
 
     local function clearAllInterior()
@@ -144,7 +156,7 @@ CreateThread(function()
     end
 
     local function buildInteriorFor(hotelId, roomId)
-        clearInteriorFor(hotelId)
+        clearInteriorFor(hotelId, roomId)
 
         local hotels = _G.__nex_hotels_snapshot or {}
         local hotel; for _, h in ipairs(hotels) do if h.id == hotelId then hotel = h; break end end
@@ -156,7 +168,7 @@ CreateThread(function()
         local function isMine()
             local s = NexHotels_GetState and NexHotels_GetState() or {}
             local mine = s.access and s.access[hotelId]
-            return mine and mine.roomId == roomId
+            return mine ~= nil and mine[roomId] ~= nil
         end
 
         local function add(coord, size, name, label, icon, fire)
@@ -190,20 +202,30 @@ CreateThread(function()
             'Minibar', 'fa-solid fa-mug-hot',
             function() TriggerEvent('nex_hotels:internal:openMinibar', hotel.id, room.id) end)
 
-        interiorZoneIdsByHotel[hotelId] = list
+        interiorZoneIdsByHotel[hotelId] = interiorZoneIdsByHotel[hotelId] or {}
+        interiorZoneIdsByHotel[hotelId][roomId] = list
     end
 
-    --- Reconcile: ensure interior zones are registered for every rental.
+    --- Reconcile: ensure interior zones are registered for every rented room.
     local function refreshAllInterior()
         local s = NexHotels_GetState and NexHotels_GetState() or {}
         local mine = s.access or s.rentals or {}
-        -- Drop stale ones
-        for hotelId in pairs(interiorZoneIdsByHotel) do
-            if not mine[hotelId] then clearInteriorFor(hotelId) end
+        -- Drop stale ones (hotel no longer held, or that specific room released)
+        for hotelId, byRoom in pairs(interiorZoneIdsByHotel) do
+            local mineRooms = mine[hotelId]
+            if not mineRooms then
+                clearInteriorFor(hotelId)
+            else
+                for roomId in pairs(byRoom) do
+                    if not mineRooms[roomId] then clearInteriorFor(hotelId, roomId) end
+                end
+            end
         end
         -- Add / refresh active ones
-        for hotelId, r in pairs(mine) do
-            buildInteriorFor(hotelId, r.roomId)
+        for hotelId, rooms in pairs(mine) do
+            for roomId in pairs(rooms) do
+                buildInteriorFor(hotelId, roomId)
+            end
         end
     end
 
@@ -222,13 +244,16 @@ CreateThread(function()
         addMyRoomZoneFor(hotelId, roomId)
         buildInteriorFor(hotelId, roomId)
     end)
-    RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, _)
-        clearOneMyRoomZone(hotelId)
-        clearInteriorFor(hotelId)
+    RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, roomId, _)
+        if roomId ~= nil then
+            clearInteriorFor(hotelId, roomId)
+        else
+            clearOneMyRoomZone(hotelId)
+            clearInteriorFor(hotelId)
+        end
     end)
-    RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId)
-        clearOneMyRoomZone(hotelId)
-        clearInteriorFor(hotelId)
+    RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, roomId)
+        clearInteriorFor(hotelId, roomId)
     end)
     RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
         clearAllMyRoomZones()

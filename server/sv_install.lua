@@ -209,7 +209,7 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
     `rented_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `expires_at` DATETIME NULL,
     PRIMARY KEY (`hotel_id`, `room_id`),
-    UNIQUE KEY `uniq_owner_per_hotel` (`hotel_id`, `owner_identifier`),
+    KEY `idx_owner_per_hotel` (`hotel_id`, `owner_identifier`),
     CONSTRAINT `fk_rent_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nex_hotels` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_rent_room`  FOREIGN KEY (`room_id`)  REFERENCES `nex_hotel_rooms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
@@ -221,7 +221,9 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
             { name = 'expires_at',       def = 'DATETIME NULL' },
         },
         indexes = {
-            { name = 'uniq_owner_per_hotel', cols = '`hotel_id`, `owner_identifier`', unique = true },
+            -- Non-unique on purpose: a character may hold several rooms in one hotel
+            -- (Config.RentLimits.PerHotel). Was UNIQUE in older installs; dropped on upgrade.
+            { name = 'idx_owner_per_hotel', cols = '`hotel_id`, `owner_identifier`' },
         },
     },
     {
@@ -235,7 +237,7 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
     `granted_by` VARCHAR(96) NOT NULL,
     `granted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`hotel_id`, `room_id`, `holder_identifier`),
-    UNIQUE KEY `uniq_holder_per_hotel` (`hotel_id`, `holder_identifier`),
+    KEY `idx_holder_per_hotel` (`hotel_id`, `holder_identifier`),
     CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nex_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
         columns = {
@@ -247,7 +249,9 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
             { name = 'granted_at',        def = 'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP' },
         },
         indexes = {
-            { name = 'uniq_holder_per_hotel', cols = '`hotel_id`, `holder_identifier`', unique = true },
+            -- Non-unique: with multiple rooms per hotel a holder can be given keys to
+            -- more than one room in the same hotel. Was UNIQUE in older installs.
+            { name = 'idx_holder_per_hotel', cols = '`hotel_id`, `holder_identifier`' },
         },
     },
 }
@@ -517,6 +521,14 @@ function InstallSchema()
     -- 2. One-off transforms for upgrading older installs (renames, dropped
     --    constraints). Drift is expected and silenced.
     runFile('migrations.sql', true)
+
+    -- 2b. Self-healing drop of the legacy per-hotel UNIQUE constraints. These used
+    --     to enforce "one room (and one key) per character per hotel"; with
+    --     Config.RentLimits.PerHotel a character can hold several. Done here (not
+    --     only in migrations.sql) so the upgrade applies even if that file is gone.
+    --     Silent + idempotent — errors when already dropped are expected.
+    pcall(MySQL.update.await, 'ALTER TABLE `nex_hotel_rentals` DROP INDEX `uniq_owner_per_hotel`')
+    pcall(MySQL.update.await, 'ALTER TABLE `nex_hotel_room_keys` DROP INDEX `uniq_holder_per_hotel`')
 
     -- 3. Authoritative schema check + auto-repair. This is the real guarantee
     --    that every table and column exists, independent of the files above.

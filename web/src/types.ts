@@ -68,3 +68,10 @@ export interface Hotel {
 
 /** Which panel mode the NUI is currently in. */
 export type PanelMode = 'admin' | 'owner';
+
+/** One room a player currently rents (used by the rent screen). */
+export interface RentalEntry {
+  hotelId: number;
+  roomId: number;
+  expiresAt?: number | null;
+}

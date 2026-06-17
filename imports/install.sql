@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
     `rented_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `expires_at` DATETIME NULL,
     PRIMARY KEY (`hotel_id`, `room_id`),
-    UNIQUE KEY `uniq_owner_per_hotel` (`hotel_id`, `owner_identifier`),
+    KEY `idx_owner_per_hotel` (`hotel_id`, `owner_identifier`),
     CONSTRAINT `fk_rent_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nex_hotels` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_rent_room`  FOREIGN KEY (`room_id`)  REFERENCES `nex_hotel_rooms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -110,6 +110,6 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
     `granted_by` VARCHAR(96) NOT NULL,
     `granted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`hotel_id`, `room_id`, `holder_identifier`),
-    UNIQUE KEY `uniq_holder_per_hotel` (`hotel_id`, `holder_identifier`),
+    KEY `idx_holder_per_hotel` (`hotel_id`, `holder_identifier`),
     CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nex_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

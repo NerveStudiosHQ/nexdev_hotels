@@ -79,6 +79,14 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
     CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nex_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Multi-room: allow MULTIPLE rooms per character in the SAME hotel
+-- (Config.RentLimits.PerHotel). Drop the per-hotel UNIQUE constraints that pinned a
+-- character to one room / one key per hotel; replace with plain lookup indexes.
+ALTER TABLE `nex_hotel_rentals`   DROP INDEX IF EXISTS `uniq_owner_per_hotel`;
+ALTER TABLE `nex_hotel_rentals`   ADD INDEX  IF NOT EXISTS `idx_owner_per_hotel`  (`hotel_id`, `owner_identifier`);
+ALTER TABLE `nex_hotel_room_keys` DROP INDEX IF EXISTS `uniq_holder_per_hotel`;
+ALTER TABLE `nex_hotel_room_keys` ADD INDEX  IF NOT EXISTS `idx_holder_per_hotel` (`hotel_id`, `holder_identifier`);
+
 -- Elevator tables (added in v0.3) — CREATE IF NOT EXISTS is idempotent.
 CREATE TABLE IF NOT EXISTS `nex_hotel_elevators` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { Hotel, PanelMode } from './types';
+import type { Hotel, PanelMode, RentalEntry } from './types';
 import { useNuiEvent } from './utils/useNuiEvent';
 import { fetchNui } from './utils/fetchNui';
 import { isEnvBrowser } from './utils/misc';
@@ -21,6 +21,8 @@ type ConfigPayload = {
   hotelOwnership?: boolean;
   rentMinDays?: number;
   rentMaxDays?: number;
+  rentPerHotel?: number;
+  rentTotal?: number;
   themeAccent?: string;
 };
 
@@ -88,7 +90,9 @@ export default function App() {
     hotelOwnership: boolean;
     rentMinDays: number;
     rentMaxDays: number;
-  }>({ hotelOwnership: false, rentMinDays: 1, rentMaxDays: 30 });
+    rentPerHotel: number;
+    rentTotal: number;
+  }>({ hotelOwnership: false, rentMinDays: 1, rentMaxDays: 30, rentPerHotel: 1, rentTotal: 0 });
 
   // While the admin is picking something in-world (door prop, etc.), hide the
   // entire NUI so it doesn't cover the aim point. State is preserved (await on
@@ -127,7 +131,7 @@ export default function App() {
   const [rentState, setRentState] = useState<{
     hotel: Hotel;
     occupancy: number[];   // array of taken room IDs (unambiguous over JSON)
-    rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
+    rentals: RentalEntry[];  // rooms the player holds at this hotel (may be several)
   } | null>(null);
 
   useNuiEvent<{ hotels: Hotel[]; config?: ConfigPayload; mode?: PanelMode }>('open', (data) => {
@@ -161,10 +165,17 @@ export default function App() {
     return Object.keys(raw).filter((k) => raw[k]).map(Number).filter((n) => Number.isFinite(n));
   };
 
-  useNuiEvent<{ hotel: Hotel; occupancy: any; rental: any; accent?: string }>('openRent', (data) => {
+  const normalizeRentals = (raw: any): RentalEntry[] => {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((r) => r && typeof r.roomId === 'number')
+      .map((r) => ({ hotelId: r.hotelId, roomId: r.roomId, expiresAt: r.expiresAt ?? null }));
+  };
+
+  useNuiEvent<{ hotel: Hotel; occupancy: any; rentals: any; accent?: string }>('openRent', (data) => {
     if (!data?.hotel) return;
     applyAccent(data.accent);
-    setRentState({ hotel: data.hotel, occupancy: normalizeOccupancy(data.occupancy), rental: data.rental ?? null });
+    setRentState({ hotel: data.hotel, occupancy: normalizeOccupancy(data.occupancy), rentals: normalizeRentals(data.rentals) });
   });
   useNuiEvent<{ hotel: Hotel; occupancy: any }>('syncRent', (data) => {
     setRentState((prev) => prev ? { ...prev, hotel: data.hotel, occupancy: normalizeOccupancy(data.occupancy) } : null);
@@ -172,8 +183,23 @@ export default function App() {
   useNuiEvent<{ occupancy: any }>('syncRentOccupancy', (data) => {
     setRentState((prev) => prev ? { ...prev, occupancy: normalizeOccupancy(data.occupancy) } : null);
   });
-  useNuiEvent<{ rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null }>('syncRentRental', (data) => {
-    setRentState((prev) => prev ? { ...prev, rental: data.rental ?? null } : null);
+  // Upsert one room (fresh rent OR extension) into the player's rooms list.
+  useNuiEvent<{ rental: RentalEntry }>('syncRentRoom', (data) => {
+    const rt = data?.rental;
+    if (!rt || typeof rt.roomId !== 'number') return;
+    setRentState((prev) => {
+      if (!prev) return null;
+      const rest = prev.rentals.filter((r) => r.roomId !== rt.roomId);
+      return { ...prev, rentals: [...rest, { hotelId: rt.hotelId, roomId: rt.roomId, expiresAt: rt.expiresAt ?? null }] };
+    });
+  });
+  // Remove a room (checkout / expiry). roomId null = remove every room at the hotel.
+  useNuiEvent<{ hotelId: number; roomId: number | null }>('syncRentRoomClear', (data) => {
+    setRentState((prev) => {
+      if (!prev) return null;
+      if (data?.roomId == null) return { ...prev, rentals: [] };
+      return { ...prev, rentals: prev.rentals.filter((r) => r.roomId !== data.roomId) };
+    });
   });
   useNuiEvent<void>('closeRent', () => setRentState(null));
 
@@ -211,7 +237,8 @@ export default function App() {
           key="rent"
           hotel={rentState.hotel}
           occupancy={rentState.occupancy}
-          rental={rentState.rental}
+          rentals={rentState.rentals}
+          rentLimits={{ perHotel: features.rentPerHotel, total: features.rentTotal }}
           ownershipEnabled={features.hotelOwnership}
           onClose={async () => {
             setRentState(null);

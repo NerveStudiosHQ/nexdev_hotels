@@ -9,10 +9,17 @@ import {
   FiChevronLeft, FiChevronRight, FiLogOut, FiPlus, FiMinus, FiClock, FiArchive, FiKey, FiShoppingCart,
 } from 'react-icons/fi';
 
+interface RentalEntry {
+  hotelId: number;
+  roomId: number;
+  expiresAt?: number | null;
+}
+
 interface Props {
   hotel: Hotel;
   occupancy: number[];   // taken room IDs
-  rental: { hotelId: number; roomId: number; expiresAt?: number | null } | null;
+  rentals: RentalEntry[];                         // rooms this player holds at THIS hotel
+  rentLimits: { perHotel: number; total: number };
   ownershipEnabled: boolean;  // mirrors server's Config.HotelOwnership feature flag
   onClose: () => void;
   onAskConfirm: (
@@ -30,7 +37,7 @@ interface KeyEntry {
   online?: boolean;
 }
 
-export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose, onAskConfirm }: Props) {
+export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEnabled, onClose, onAskConfirm }: Props) {
   const occupiedSet = useMemo(() => new Set<number>(occupancy ?? []), [occupancy]);
   const isTaken = (id: number) => occupiedSet.has(id);
 
@@ -55,8 +62,8 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
 
   // Modals
   const [rentingRoom, setRentingRoom] = useState<Room | null>(null);
-  const [showExtend, setShowExtend] = useState(false);
-  const [showKeys, setShowKeys] = useState(false);
+  const [extendRoom, setExtendRoom] = useState<{ room: Room; expiresAt: number | null } | null>(null);
+  const [keysRoom, setKeysRoom] = useState<Room | null>(null);
   const [keys, setKeys] = useState<KeyEntry[]>([]);
   const [keysLoading, setKeysLoading] = useState(false);
   const [keyMessage, setKeyMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -65,12 +72,12 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (rentingRoom) setRentingRoom(null);
-        else if (showExtend) setShowExtend(false);
-        else if (showKeys) setShowKeys(false);
+        else if (extendRoom) setExtendRoom(null);
+        else if (keysRoom) setKeysRoom(null);
         else onClose();
         return;
       }
-      if (rentingRoom || showExtend || showKeys) return;
+      if (rentingRoom || extendRoom || keysRoom) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const idx = floors.indexOf(activeFloor);
         if (idx === -1) return;
@@ -80,7 +87,7 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose, floors, activeFloor, rentingRoom, showExtend, showKeys]);
+  }, [onClose, floors, activeFloor, rentingRoom, extendRoom, keysRoom]);
 
   const totalRooms     = hotel.rooms.length;
   const occupiedCount  = hotel.rooms.filter((r) => isTaken(r.id)).length;
@@ -88,9 +95,18 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
   const minPrice = totalRooms > 0 ? hotel.rooms.reduce((m, r) => Math.min(m, r.price || Infinity), Infinity) : 0;
   const maxPrice = hotel.rooms.reduce((m, r) => Math.max(m, r.price || 0), 0);
 
-  const myCurrentRoom = rental && rental.hotelId === hotel.id
-    ? hotel.rooms.find((r) => r.id === rental.roomId) ?? null
-    : null;
+  // Every room this player currently holds at this hotel, sorted floor → number.
+  const myRoomsHere = useMemo(() => {
+    const byId = new Map(hotel.rooms.map((r) => [r.id, r]));
+    return rentals
+      .filter((rt) => rt.hotelId === hotel.id && byId.has(rt.roomId))
+      .map((rt) => ({ room: byId.get(rt.roomId)!, expiresAt: rt.expiresAt ?? null }))
+      .sort((a, b) =>
+        a.room.floor_number - b.room.floor_number || a.room.room_number - b.room.room_number);
+  }, [rentals, hotel]);
+  const ownedIds = useMemo(() => new Set(myRoomsHere.map((m) => m.room.id)), [myRoomsHere]);
+  const perHotelLimit = Math.max(1, rentLimits?.perHotel ?? 1);
+  const atHotelLimit = myRoomsHere.length >= perHotelLimit;
 
   const visibleRooms = useMemo(() => {
     const list = grouped.get(activeFloor) ?? [];
@@ -104,9 +120,9 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
     setActiveFloor(floors[next]);
   };
 
-  const refreshKeys = async () => {
+  const refreshKeys = async (roomId: number) => {
     setKeysLoading(true);
-    const res = await fetchNui<{ ok?: boolean; keys?: KeyEntry[]; message?: string }>('rentManageKeys');
+    const res = await fetchNui<{ ok?: boolean; keys?: KeyEntry[]; message?: string }>('rentManageKeys', { roomId });
     setKeysLoading(false);
     if (res?.ok === false) {
       setKeyMessage({ text: res.message ?? 'Could not load room keys.', type: 'error' });
@@ -115,10 +131,10 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
     setKeys(res?.keys ?? []);
   };
 
-  const openKeys = () => {
-    setShowKeys(true);
+  const openKeys = (room: Room) => {
+    setKeysRoom(room);
     setKeyMessage(null);
-    void refreshKeys();
+    void refreshKeys(room.id);
   };
 
   return (
@@ -203,22 +219,27 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
           </div>
         </header>
 
-        {/* Active rental banner */}
-        {myCurrentRoom && (
-          <RentalBanner
-            room={myCurrentRoom}
-            expiresAt={rental?.expiresAt ?? null}
-            onExtend={() => setShowExtend(true)}
-            onManageKeys={openKeys}
-            onCheckout={() => {
-              onAskConfirm(
-                'Check Out',
-                `Check out of ${myCurrentRoom.label}? You'll lose access to this room and the remaining time.`,
-                () => { void fetchNui('rentCheckout'); },
-                { confirmLabel: 'Check Out', danger: true },
-              );
-            }}
-          />
+        {/* Rooms you rent here — one banner per room (scrolls if you hold many) */}
+        {myRoomsHere.length > 0 && (
+          <div className="shrink-0 max-h-[156px] overflow-y-auto scrollbar-hide">
+            {myRoomsHere.map(({ room, expiresAt }) => (
+              <RentalBanner
+                key={room.id}
+                room={room}
+                expiresAt={expiresAt}
+                onExtend={() => setExtendRoom({ room, expiresAt })}
+                onManageKeys={() => openKeys(room)}
+                onCheckout={() => {
+                  onAskConfirm(
+                    'Check Out',
+                    `Check out of ${room.label}? You'll lose access to this room and the remaining time.`,
+                    () => { void fetchNui('rentCheckout', { roomId: room.id }); },
+                    { confirmLabel: 'Check Out', danger: true },
+                  );
+                }}
+              />
+            ))}
+          </div>
         )}
 
         {/* Floor pills */}
@@ -278,7 +299,8 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
               {visibleRooms.map((room) => (
                 <RoomTile key={room.id} room={room}
                   taken={isTaken(room.id)}
-                  blocked={!!rental}
+                  owned={ownedIds.has(room.id)}
+                  blocked={atHotelLimit && !ownedIds.has(room.id)}
                   onRent={() => setRentingRoom(room)} />
               ))}
             </motion.div>
@@ -290,7 +312,15 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
             <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">←</span> <span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">→</span> floor</span>
             <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">Esc</span> close</span>
           </div>
-          <div>Click any room to rent</div>
+          <div>
+            {atHotelLimit
+              ? (perHotelLimit > 1
+                  ? `Room limit reached (${myRoomsHere.length}/${perHotelLimit})`
+                  : 'You already have a room here')
+              : perHotelLimit > 1
+                ? `Click a room to rent · up to ${perHotelLimit} here (${myRoomsHere.length}/${perHotelLimit})`
+                : 'Click any room to rent'}
+          </div>
         </footer>
 
         {rentingRoom && (
@@ -307,30 +337,30 @@ export function RentScreen({ hotel, occupancy, rental, ownershipEnabled, onClose
           />
         )}
 
-        {showExtend && myCurrentRoom && (
+        {extendRoom && (
           <DaysPickerModal
-            title={`Extend ${myCurrentRoom.label}`}
-            subtitle={`$${myCurrentRoom.price.toLocaleString()} per night · current expiry ${formatExpiryShort(rental?.expiresAt)}`}
-            pricePerNight={myCurrentRoom.price}
-            currentExpiresAt={rental?.expiresAt ?? null}
+            title={`Extend ${extendRoom.room.label}`}
+            subtitle={`$${extendRoom.room.price.toLocaleString()} per night · current expiry ${formatExpiryShort(extendRoom.expiresAt)}`}
+            pricePerNight={extendRoom.room.price}
+            currentExpiresAt={extendRoom.expiresAt}
             confirmLabel="Extend"
-            onCancel={() => setShowExtend(false)}
+            onCancel={() => setExtendRoom(null)}
             onConfirm={(days) => {
-              void fetchNui('rentExtend', { days });
-              setShowExtend(false);
+              void fetchNui('rentExtend', { roomId: extendRoom.room.id, days });
+              setExtendRoom(null);
             }}
           />
         )}
 
-        {showKeys && myCurrentRoom && (
+        {keysRoom && (
           <KeyManagerModal
-            room={myCurrentRoom}
+            room={keysRoom}
             keys={keys}
             loading={keysLoading}
             message={keyMessage}
             onMessage={setKeyMessage}
-            onRefresh={refreshKeys}
-            onClose={() => setShowKeys(false)}
+            onRefresh={() => refreshKeys(keysRoom.id)}
+            onClose={() => setKeysRoom(null)}
           />
         )}
       </motion.div>
@@ -359,7 +389,7 @@ function KeyManagerModal({
       return;
     }
     setBusy(true);
-    const res = await fetchNui<{ ok?: boolean; message?: string }>('rentGiveKey', { playerId: id });
+    const res = await fetchNui<{ ok?: boolean; message?: string }>('rentGiveKey', { roomId: room.id, playerId: id });
     setBusy(false);
     if (res?.ok) {
       setPlayerId('');
@@ -372,7 +402,7 @@ function KeyManagerModal({
 
   const removeKey = async (identifier: string) => {
     setBusy(true);
-    const res = await fetchNui<{ ok?: boolean; message?: string }>('rentRemoveKey', { identifier });
+    const res = await fetchNui<{ ok?: boolean; message?: string }>('rentRemoveKey', { roomId: room.id, identifier });
     setBusy(false);
     if (res?.ok) {
       onMessage({ text: res.message ?? 'Room key removed.', type: 'success' });
@@ -665,10 +695,10 @@ function HeroPrice({ min, max }: { min: number; max: number }) {
 }
 
 /* ─── room tile ─────────────────────────────────────────── */
-function RoomTile({ room, taken, blocked, onRent }: {
-  room: Room; taken: boolean; blocked: boolean; onRent: () => void;
+function RoomTile({ room, taken, owned, blocked, onRent }: {
+  room: Room; taken: boolean; owned?: boolean; blocked: boolean; onRent: () => void;
 }) {
-  const disabled = taken || blocked;
+  const disabled = owned || taken || blocked;
   const tilt = useTilt(9);
   const features = [
     room.storage  && <FiPackage key="s" className="w-3 h-3" />,
@@ -687,21 +717,36 @@ function RoomTile({ room, taken, blocked, onRent }: {
       whileTap={disabled ? undefined : { scale: 0.97 }}
       className={[
         'group relative text-left rounded-nex border p-3 min-h-[108px] will-change-transform overflow-hidden flex flex-col',
-        taken
-          ? 'border-nex-danger/35 cursor-not-allowed'
-          : blocked
-            ? 'bg-nex-card border-nex-border opacity-50 cursor-not-allowed gap-1.5'
-            : 'nex-card border-nex-border hover:border-white/40 cursor-pointer gap-1.5',
+        owned
+          ? 'border-nex-accent/45 cursor-default gap-1.5'
+          : taken
+            ? 'border-nex-danger/35 cursor-not-allowed'
+            : blocked
+              ? 'bg-nex-card border-nex-border opacity-50 cursor-not-allowed gap-1.5'
+              : 'nex-card border-nex-border hover:border-white/40 cursor-pointer gap-1.5',
       ].join(' ')}
       style={
-        taken
-          ? { background: 'linear-gradient(150deg, rgba(38,12,13,0.55), rgba(14,8,9,0.62))', boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.24)' }
-          : !disabled
-            ? { ...tilt.style, boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8), 0 0 22px -12px rgb(var(--nex-accent-rgb) / 0.35), inset 0 1px 0 rgba(255,255,255,0.04)' }
-            : undefined
+        owned
+          ? { background: 'linear-gradient(150deg, rgb(var(--nex-accent-rgb) / 0.16), rgba(14,14,18,0.6))', boxShadow: 'inset 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.28)' }
+          : taken
+            ? { background: 'linear-gradient(150deg, rgba(38,12,13,0.55), rgba(14,8,9,0.62))', boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.24)' }
+            : !disabled
+              ? { ...tilt.style, boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8), 0 0 22px -12px rgb(var(--nex-accent-rgb) / 0.35), inset 0 1px 0 rgba(255,255,255,0.04)' }
+              : undefined
       }
     >
-      {taken ? (
+      {owned ? (
+        <>
+          <div className="relative z-10 text-[11px] font-semibold text-nex-bright truncate">{room.label}</div>
+          <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-1.5">
+            <span className="w-9 h-9 rounded-full flex items-center justify-center border border-nex-accent/50"
+              style={{ background: 'rgb(var(--nex-accent-rgb) / 0.14)' }}>
+              <FiKey className="w-4 h-4 text-nex-accent-soft" />
+            </span>
+            <span className="text-[10px] font-bold text-nex-accent-soft tracking-[0.04em]">Yours</span>
+          </div>
+        </>
+      ) : taken ? (
         <>
           {/* faint diagonal hazard texture + corner glow */}
           <span aria-hidden className="absolute inset-0 rounded-nex pointer-events-none opacity-[0.09]"

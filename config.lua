@@ -52,6 +52,19 @@ Config.Rent = {
     SweepIntervalMs = 60000,
 }
 
+-- ─── How many rooms one player may rent ─────────────────────
+-- Caps how many rooms a single character can hold at once. Enforced server-side
+-- on every rent attempt, so changing these takes effect immediately on restart.
+--   PerHotel → max rooms in any ONE hotel. 1 = the classic "one room per hotel"
+--              behavior. Set to 3 to let a player hold up to 3 rooms in the same
+--              hotel. Minimum 1.
+--   Total    → max rooms across ALL hotels combined. 0 = unlimited (a player can
+--              keep renting at as many hotels as they like, PerHotel each).
+Config.RentLimits = {
+    PerHotel = 1,
+    Total    = 0,
+}
+
 -- ─── Hotel ownership ────────────────────────────────────────
 -- Optional feature: lets players purchase entire hotels for a `retail_price`
 -- and earn passive rental income via a job society account.
@@ -79,6 +92,21 @@ Config.HotelOwnership = true
 -- credited anywhere). 100 = owner gets everything (original behavior),
 -- 80 = 20% server tax, 0 = no payout at all. Clamped to [0, 100].
 Config.SocietyCutPercent = 100
+
+-- ─── Inventory stash capacity (ox_inventory) ────────────────
+-- Size of the per-room stashes and the per-player recovery locker. `slots` is the
+-- number of item slots; `weight` is the max total weight in GRAMS (100000 = 100kg).
+-- These apply to every room that has the matching coord set in /hoteladmin:
+--   storage  → the room's storage closet
+--   safe     → the in-room safe (smaller, for valuables)
+--   recovery → the personal locker that holds items pulled from a room when a
+--              rental ends (one shared locker per character, not per room)
+-- Only takes effect for stashes registered after a resource restart.
+Config.StashCapacity = {
+    storage  = { slots = 50,  weight = 100000 },
+    safe     = { slots = 10,  weight = 25000  },
+    recovery = { slots = 100, weight = 200000 },
+}
 
 -- ─── Minibar (ox_inventory shop) ─────────────────────────────
 -- Each room with a minibar coord registers a private shop with this stock.

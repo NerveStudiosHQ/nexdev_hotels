@@ -18,8 +18,8 @@ sync to every connected player.
 - **Multi-framework** — works on Qbox, qbcore, ESX, and standalone Ox Core
 - **Per-character ownership** — rentals are tied to the character (citizenid /
   charid / identifier), not the account, so each character has their own room
-- **Multi-hotel rentals** — a character can rent one room per hotel
-  simultaneously
+- **Multi-hotel rentals** — a character can rent across many hotels at once, and
+  hold several rooms in the same hotel (configurable via `Config.RentLimits`)
 - **Day-based rentals** with player-driven extend, automatic eviction sweep, and
   refundable currency
 - **Pays from bank OR cash** — script tries the configured account first, falls
@@ -206,6 +206,11 @@ All options live in `config.lua` with inline comments. Highlights:
 | `Config.Rent.MinDays` | `1` | Minimum stay |
 | `Config.Rent.MaxDays` | `30` | Cap per transaction; players can extend repeatedly |
 | `Config.Rent.SweepIntervalMs` | `60000` | How often expired rentals are evicted |
+| `Config.RentLimits.PerHotel` | `1` | Max rooms one character can rent in a single hotel (`1` = classic one-per-hotel; raise to allow several) |
+| `Config.RentLimits.Total` | `0` | Max rooms across all hotels combined; `0` = unlimited |
+| `Config.StashCapacity.storage` | `{ slots = 50, weight = 100000 }` | Room storage closet size (`weight` in grams; 100000 = 100 kg) |
+| `Config.StashCapacity.safe` | `{ slots = 10, weight = 25000 }` | In-room safe size |
+| `Config.StashCapacity.recovery` | `{ slots = 100, weight = 200000 }` | Per-character recovery locker size |
 | `Config.HotelOwnership` | `false` | Future feature — hotel purchase + passive income (UI hidden when off) |
 | `Config.Minibar` | water + sandwich | Per-room minibar stock; `name` must match items in your `ox_inventory/data/items.lua` |
 | `Config.AdminGroups` | `{ 'admin' }` | Ace groups for `/hoteladmin`. Each becomes `group.<name>` (e.g. `group.admin`) — also honors framework admin groups (qbox/qbcore admin/god, esx admin/superadmin) |

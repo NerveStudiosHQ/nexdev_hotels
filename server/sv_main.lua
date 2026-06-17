@@ -3,58 +3,90 @@
 -- Rentals (in-memory), admin events, ox_inventory stash registration
 -- ═══════════════════════════════════════════════════════════
 
--- Persistent rental tracking. A character can have ONE rental per hotel, and rent
--- at multiple hotels at once.
-local rentals          = {}  -- [hotelId][roomId]            = identifier
-local identifierRental = {}  -- [identifier][hotelId]        = { roomId, expiresAt }
-local playerRental     = {}  -- [source][hotelId]            = { roomId, expiresAt }  (session cache)
-local roomKeys         = {}  -- [hotelId][roomId][identifier] = { name, grantedBy }
-local identifierKeys   = {}  -- [identifier][hotelId]        = { roomId, ownerIdentifier, holderName }
+-- Persistent rental tracking. A character can hold up to Config.RentLimits.PerHotel
+-- rooms in a single hotel, and rent at multiple hotels at once (capped by
+-- Config.RentLimits.Total). All per-hotel maps are nested by roomId so one hotel
+-- can carry several of a player's rooms / keys at the same time.
+local rentals          = {}  -- [hotelId][roomId]                 = identifier
+local identifierRental = {}  -- [identifier][hotelId][roomId]     = { roomId, expiresAt }
+local playerRental     = {}  -- [source][hotelId][roomId]         = { roomId, expiresAt }  (session cache)
+local roomKeys         = {}  -- [hotelId][roomId][identifier]     = { name, grantedBy }
+local identifierKeys   = {}  -- [identifier][hotelId][roomId]     = { roomId, ownerIdentifier, holderName, expiresAt }
 local getOnlineSourceFor
 
-local function getRentalAtHotel(source, hotelId)
-    return playerRental[source] and playerRental[source][hotelId]
+-- Rental record for ONE specific room the player rents (or nil).
+local function getRentalRoom(source, hotelId, roomId)
+    return playerRental[source]
+       and playerRental[source][hotelId]
+       and playerRental[source][hotelId][roomId] or nil
 end
 
-local function getKeyAtHotel(source, hotelId)
+-- Key record for ONE specific room the player holds a key to (or nil).
+local function getKeyRoom(source, hotelId, roomId)
     local identifier = BridgeServer.GetIdentifier(source)
-    return identifier and identifierKeys[identifier] and identifierKeys[identifier][hotelId] or nil
+    if not identifier then return nil end
+    return identifierKeys[identifier]
+       and identifierKeys[identifier][hotelId]
+       and identifierKeys[identifier][hotelId][roomId] or nil
 end
 
-local function getAccessAtHotel(source, hotelId)
-    local rental = getRentalAtHotel(source, hotelId)
-    if rental then
-        return rental, true
-    end
-    local key = getKeyAtHotel(source, hotelId)
-    if key then
-        return { roomId = key.roomId, expiresAt = key.expiresAt }, false
-    end
+-- Access to a specific room = you rent it OR you hold its key.
+-- Returns (record, isRenter). record carries { roomId, expiresAt }.
+local function getAccessRoom(source, hotelId, roomId)
+    local rental = getRentalRoom(source, hotelId, roomId)
+    if rental then return rental, true end
+    local key = getKeyRoom(source, hotelId, roomId)
+    if key then return { roomId = roomId, expiresAt = key.expiresAt }, false end
     return nil, false
 end
 
 local function hasRoomAccess(source, hotelId, roomId)
-    local access = getAccessAtHotel(source, hotelId)
-    return access and access.roomId == roomId
+    return getAccessRoom(source, hotelId, roomId) ~= nil
+end
+
+-- How many rooms this identifier currently rents in one hotel.
+local function countRoomsAtHotel(identifier, hotelId)
+    local m = identifierRental[identifier] and identifierRental[identifier][hotelId]
+    if not m then return 0 end
+    local n = 0
+    for _ in pairs(m) do n = n + 1 end
+    return n
+end
+
+-- How many rooms this identifier rents across ALL hotels.
+local function countRoomsTotal(identifier)
+    local byHotel = identifierRental[identifier]
+    if not byHotel then return 0 end
+    local n = 0
+    for _, m in pairs(byHotel) do
+        for _ in pairs(m) do n = n + 1 end
+    end
+    return n
 end
 
 local function attachRental(identifier, hotelId, roomId, expiresAt, source)
     identifierRental[identifier] = identifierRental[identifier] or {}
-    identifierRental[identifier][hotelId] = { roomId = roomId, expiresAt = expiresAt }
+    identifierRental[identifier][hotelId] = identifierRental[identifier][hotelId] or {}
+    identifierRental[identifier][hotelId][roomId] = { roomId = roomId, expiresAt = expiresAt }
     if source then
         playerRental[source] = playerRental[source] or {}
-        playerRental[source][hotelId] = { roomId = roomId, expiresAt = expiresAt }
+        playerRental[source][hotelId] = playerRental[source][hotelId] or {}
+        playerRental[source][hotelId][roomId] = { roomId = roomId, expiresAt = expiresAt }
     end
 end
 
-local function detachRentalRecord(identifier, hotelId, source)
-    if identifier and identifierRental[identifier] then
-        identifierRental[identifier][hotelId] = nil
-        if next(identifierRental[identifier]) == nil then identifierRental[identifier] = nil end
+local function detachRentalRecord(identifier, hotelId, roomId, source)
+    local ir = identifier and identifierRental[identifier]
+    if ir and ir[hotelId] then
+        ir[hotelId][roomId] = nil
+        if next(ir[hotelId]) == nil then ir[hotelId] = nil end
+        if next(ir) == nil then identifierRental[identifier] = nil end
     end
-    if source and playerRental[source] then
-        playerRental[source][hotelId] = nil
-        if next(playerRental[source]) == nil then playerRental[source] = nil end
+    local pr = source and playerRental[source]
+    if pr and pr[hotelId] then
+        pr[hotelId][roomId] = nil
+        if next(pr[hotelId]) == nil then pr[hotelId] = nil end
+        if next(pr) == nil then playerRental[source] = nil end
     end
 end
 
@@ -65,18 +97,20 @@ local function attachKey(holderIdentifier, hotelId, roomId, ownerIdentifier, hol
         name = holderName,
         grantedBy = grantedBy,
     }
+    local ownerRoom = identifierRental[ownerIdentifier]
+        and identifierRental[ownerIdentifier][hotelId]
+        and identifierRental[ownerIdentifier][hotelId][roomId]
     identifierKeys[holderIdentifier] = identifierKeys[holderIdentifier] or {}
-    identifierKeys[holderIdentifier][hotelId] = {
+    identifierKeys[holderIdentifier][hotelId] = identifierKeys[holderIdentifier][hotelId] or {}
+    identifierKeys[holderIdentifier][hotelId][roomId] = {
         roomId = roomId,
         ownerIdentifier = ownerIdentifier,
         holderName = holderName,
-        expiresAt = identifierRental[ownerIdentifier]
-            and identifierRental[ownerIdentifier][hotelId]
-            and identifierRental[ownerIdentifier][hotelId].expiresAt or nil,
+        expiresAt = ownerRoom and ownerRoom.expiresAt or nil,
     }
     if source then
         TriggerClientEvent('nex_hotels:client:setKey', source, hotelId, roomId,
-            identifierKeys[holderIdentifier][hotelId].expiresAt)
+            identifierKeys[holderIdentifier][hotelId][roomId].expiresAt)
     end
 end
 
@@ -86,16 +120,18 @@ local function detachKey(holderIdentifier, hotelId, roomId, notify)
         if next(roomKeys[hotelId][roomId]) == nil then roomKeys[hotelId][roomId] = nil end
         if next(roomKeys[hotelId]) == nil then roomKeys[hotelId] = nil end
     end
-    if identifierKeys[holderIdentifier] then
-        identifierKeys[holderIdentifier][hotelId] = nil
-        if next(identifierKeys[holderIdentifier]) == nil then identifierKeys[holderIdentifier] = nil end
+    local ik = identifierKeys[holderIdentifier]
+    if ik and ik[hotelId] then
+        ik[hotelId][roomId] = nil
+        if next(ik[hotelId]) == nil then ik[hotelId] = nil end
+        if next(ik) == nil then identifierKeys[holderIdentifier] = nil end
     end
     local src = getOnlineSourceFor and getOnlineSourceFor(holderIdentifier) or nil
     if src then
         local hotel = GetHotel(hotelId)
         local room = GetRoom(hotelId, roomId)
         local out = room and room.entry or (hotel and (hotel.exit or hotel.entrance)) or nil
-        TriggerClientEvent('nex_hotels:client:clearKey', src, hotelId, out)
+        TriggerClientEvent('nex_hotels:client:clearKey', src, hotelId, roomId, out)
         if notify then TriggerClientEvent('nex_hotels:client:notify', src, notify, 'warning') end
     end
 end
@@ -171,6 +207,25 @@ Config.Rent.MinDays = Config.Rent.MinDays or 1
 Config.Rent.MaxDays = Config.Rent.MaxDays or 30
 Config.Rent.SweepIntervalMs = Config.Rent.SweepIntervalMs or 60000
 
+-- Defensive: older config.lua files won't have RentLimits. Default to the classic
+-- "one room per hotel, unlimited hotels" behavior so nothing changes unexpectedly.
+Config.RentLimits = Config.RentLimits or {}
+Config.RentLimits.PerHotel = math.max(1, math.floor(tonumber(Config.RentLimits.PerHotel) or 1))
+Config.RentLimits.Total    = math.max(0, math.floor(tonumber(Config.RentLimits.Total) or 0))
+
+-- Defensive: stash capacities. Falls back to the historical sizes if unset.
+Config.StashCapacity = Config.StashCapacity or {}
+local function normCap(cap, slots, weight)
+    cap = type(cap) == 'table' and cap or {}
+    return {
+        slots  = math.max(1, math.floor(tonumber(cap.slots)  or slots)),
+        weight = math.max(1, math.floor(tonumber(cap.weight) or weight)),
+    }
+end
+Config.StashCapacity.storage  = normCap(Config.StashCapacity.storage,  50,  100000)
+Config.StashCapacity.safe     = normCap(Config.StashCapacity.safe,     10,  25000)
+Config.StashCapacity.recovery = normCap(Config.StashCapacity.recovery, 100, 200000)
+
 local function clampDays(days)
     days = tonumber(days) or Config.Rent.MinDays
     if days < Config.Rent.MinDays then days = Config.Rent.MinDays end
@@ -232,7 +287,8 @@ local function registerRecoveryStash(identifier)
     if not identifier or registeredRecovery[identifier] then return end
     if GetResourceState('ox_inventory') ~= 'started' then return end
     -- owner = identifier means only this citizenid can ever open it
-    exports.ox_inventory:RegisterStash(recoveryStashId(identifier), 'Hotel Recovery Locker', 100, 200000, identifier)
+    local cap = Config.StashCapacity.recovery
+    exports.ox_inventory:RegisterStash(recoveryStashId(identifier), 'Hotel Recovery Locker', cap.slots, cap.weight, identifier)
     registeredRecovery[identifier] = true
 end
 
@@ -268,17 +324,19 @@ end
 local function registerRoomStashes(hotel, room)
     if GetResourceState('ox_inventory') ~= 'started' then return end
     if room.storage then
+        local cap = Config.StashCapacity.storage
         exports.ox_inventory:RegisterStash(
             stashId('storage', hotel.id, room.id),
             ('%s — %s — Storage'):format(hotel.name, room.label),
-            50, 100000, false
+            cap.slots, cap.weight, false
         )
     end
     if room.safe then
+        local cap = Config.StashCapacity.safe
         exports.ox_inventory:RegisterStash(
             stashId('safe', hotel.id, room.id),
             ('%s — %s — Safe'):format(hotel.name, room.label),
-            10, 25000, false
+            cap.slots, cap.weight, false
         )
     end
     if room.minibar and Config.Minibar and #Config.Minibar > 0 then
@@ -309,7 +367,8 @@ AddEventHandler('nex_hotels:server:storageReady', function()
             rentals[row.hotel_id] = rentals[row.hotel_id] or {}
             rentals[row.hotel_id][row.room_id] = row.owner_identifier
             identifierRental[row.owner_identifier] = identifierRental[row.owner_identifier] or {}
-            identifierRental[row.owner_identifier][row.hotel_id] = {
+            identifierRental[row.owner_identifier][row.hotel_id] = identifierRental[row.owner_identifier][row.hotel_id] or {}
+            identifierRental[row.owner_identifier][row.hotel_id][row.room_id] = {
                 roomId    = row.room_id,
                 expiresAt = row.expires_unix and math.floor(row.expires_unix) or nil,
             }
@@ -323,8 +382,9 @@ AddEventHandler('nex_hotels:server:storageReady', function()
         for _, row in ipairs(keyRows) do
             attachKey(row.holder_identifier, row.hotel_id, row.room_id, row.owner_identifier,
                 row.holder_name, row.granted_by, nil)
-            if identifierKeys[row.holder_identifier] and identifierKeys[row.holder_identifier][row.hotel_id] then
-                identifierKeys[row.holder_identifier][row.hotel_id].expiresAt =
+            local ik = identifierKeys[row.holder_identifier]
+            if ik and ik[row.hotel_id] and ik[row.hotel_id][row.room_id] then
+                ik[row.hotel_id][row.room_id].expiresAt =
                     row.expires_unix and math.floor(row.expires_unix) or nil
             end
         end
@@ -367,25 +427,24 @@ getOnlineSourceFor = function(identifier)
 end
 
 local function evictRental(identifier, hotelId, roomId, reason)
-    -- DB
+    -- DB — only THIS room, not every room this player holds at the hotel.
     MySQL.update.await(
-        'DELETE FROM nex_hotel_rentals WHERE owner_identifier = ? AND hotel_id = ?',
-        { identifier, hotelId }
+        'DELETE FROM nex_hotel_rentals WHERE owner_identifier = ? AND hotel_id = ? AND room_id = ?',
+        { identifier, hotelId, roomId }
     )
+    -- Online player session — resolve first so the cache cleanup also clears their session copy.
+    local src = getOnlineSourceFor(identifier)
     -- Cache
     if rentals[hotelId] then rentals[hotelId][roomId] = nil end
-    detachRentalRecord(identifier, hotelId, nil)
+    detachRentalRecord(identifier, hotelId, roomId, src)
     clearRoomKeys(hotelId, roomId, 'Your hotel room key was removed.')
     clearLockState(hotelId, roomId)
     transferRoomToRecovery(hotelId, roomId, identifier)
-    -- Online player session — clear that hotel's UI on their client.
-    local src = getOnlineSourceFor(identifier)
     if src then
-        if playerRental[src] then playerRental[src][hotelId] = nil end
         local hotel = GetHotel(hotelId)
         local out = hotel and hotel.exit
         if not out or (out.x == 0 and out.y == 0 and out.z == 0) then out = hotel and hotel.entrance or nil end
-        TriggerClientEvent('nex_hotels:client:clearRental', src, hotelId, out)
+        TriggerClientEvent('nex_hotels:client:clearRental', src, hotelId, roomId, out)
         TriggerClientEvent('nex_hotels:client:notify', src, reason or 'Your rental has expired.', 'warning')
     end
     print(('[nex_hotels] Evicted rental %s from hotel %d room %d (%s)'):format(identifier, hotelId, roomId, reason or 'expired'))
@@ -397,9 +456,11 @@ CreateThread(function()
         local now = os.time()
         local toEvict = {}
         for identifier, hotelMap in pairs(identifierRental) do
-            for hotelId, r in pairs(hotelMap) do
-                if r.expiresAt and r.expiresAt <= now then
-                    toEvict[#toEvict + 1] = { identifier = identifier, hotelId = hotelId, roomId = r.roomId }
+            for hotelId, roomMap in pairs(hotelMap) do
+                for roomId, r in pairs(roomMap) do
+                    if r.expiresAt and r.expiresAt <= now then
+                        toEvict[#toEvict + 1] = { identifier = identifier, hotelId = hotelId, roomId = roomId }
+                    end
                 end
             end
         end
@@ -431,10 +492,13 @@ tryAttachRental = function(source, attempt)
         if mine then
             playerRental[source] = {}
             local count = 0
-            for hotelId, r in pairs(mine) do
-                playerRental[source][hotelId] = { roomId = r.roomId, expiresAt = r.expiresAt }
-                TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, r.roomId, r.expiresAt)
-                count = count + 1
+            for hotelId, roomMap in pairs(mine) do
+                playerRental[source][hotelId] = {}
+                for roomId, r in pairs(roomMap) do
+                    playerRental[source][hotelId][roomId] = { roomId = roomId, expiresAt = r.expiresAt }
+                    TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, roomId, r.expiresAt)
+                    count = count + 1
+                end
             end
             if count > 0 then
                 print(('[nex_hotels] Restored %d rental(s) for source %d (%s) on attempt %d'):format(count, source, identifier, attempt))
@@ -442,8 +506,10 @@ tryAttachRental = function(source, attempt)
         end
         local keys = identifierKeys[identifier]
         if keys then
-            for hotelId, k in pairs(keys) do
-                TriggerClientEvent('nex_hotels:client:setKey', source, hotelId, k.roomId, k.expiresAt)
+            for hotelId, roomMap in pairs(keys) do
+                for roomId, k in pairs(roomMap) do
+                    TriggerClientEvent('nex_hotels:client:setKey', source, hotelId, roomId, k.expiresAt)
+                end
             end
         end
         return
@@ -470,6 +536,8 @@ clientConfig = function()
         rentMinDays    = (Config.Rent and Config.Rent.MinDays) or 1,
         rentMaxDays    = (Config.Rent and Config.Rent.MaxDays) or 30,
         themeAccent    = (Config.Theme and Config.Theme.AccentColor) or '#FFFFFF',
+        rentPerHotel   = Config.RentLimits.PerHotel,
+        rentTotal      = Config.RentLimits.Total,
     }
 end
 
@@ -508,22 +576,50 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
         return
     end
 
-    if identifierRental[identifier] and identifierRental[identifier][hotelId] then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'You already have a room at this hotel.', 'error')
+    -- Per-hotel cap. PerHotel = 1 keeps the classic "one room per hotel" rule.
+    local perHotel = Config.RentLimits.PerHotel
+    if countRoomsAtHotel(identifier, hotelId) >= perHotel then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            perHotel <= 1 and 'You already have a room at this hotel.'
+                          or ('You\'ve reached the room limit for this hotel (%d).'):format(perHotel),
+            'error')
+        return
+    end
+    -- Global cap across all hotels. 0 = unlimited.
+    local totalCap = Config.RentLimits.Total
+    if totalCap > 0 and countRoomsTotal(identifier) >= totalCap then
+        TriggerClientEvent('nex_hotels:client:notify', source,
+            ('You\'ve reached your overall room limit (%d).'):format(totalCap), 'error')
         return
     end
     if isRoomRented(hotelId, roomId) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'That room is currently rented.', 'error')
         return
     end
+
+    -- Reserve the room + rental slot in-memory BEFORE charging / persisting (both
+    -- await). Without this, two near-simultaneous rent events from the same
+    -- character could each clear the cap checks before either committed. The slot
+    -- is rolled back on any failure below. (The old per-hotel UNIQUE constraint
+    -- used to be this backstop; it's gone now that several rooms per hotel exist.)
+    local expiresUnix = os.time() + days * 86400
+    rentals[hotelId] = rentals[hotelId] or {}
+    rentals[hotelId][roomId] = identifier
+    attachRental(identifier, hotelId, roomId, expiresUnix, source)
+
+    local function rollbackReservation()
+        if rentals[hotelId] then rentals[hotelId][roomId] = nil end
+        detachRentalRecord(identifier, hotelId, roomId, source)
+    end
+
     if not BridgeServer.ChargePlayer(source, total) then
+        rollbackReservation()
         TriggerClientEvent('nex_hotels:client:notify', source,
             ('Not enough money — need $%d in bank or cash.'):format(total), 'error')
         return
     end
 
-    -- Persist with expiry. If insert fails (duplicate, FK gone), refund and bail.
-    local expiresUnix = os.time() + days * 86400
+    -- Persist with expiry. If insert fails (duplicate room, FK gone), refund and bail.
     local ok, err = pcall(function()
         return MySQL.insert.await([[
             INSERT INTO nex_hotel_rentals (hotel_id, room_id, owner_identifier, expires_at)
@@ -532,14 +628,11 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
     end)
     if not ok then
         print(('[nex_hotels] Rental persist failed for %s: %s'):format(identifier, tostring(err)))
+        rollbackReservation()
         BridgeServer.RefundPlayer(source, total)
         TriggerClientEvent('nex_hotels:client:notify', source, 'Could not save rental — refunded.', 'error')
         return
     end
-
-    rentals[hotelId] = rentals[hotelId] or {}
-    rentals[hotelId][roomId] = identifier
-    attachRental(identifier, hotelId, roomId, expiresUnix, source)
 
     -- Auto-lock the door when the rental starts.
     setLockState(hotelId, roomId, true)
@@ -577,18 +670,19 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
 end)
 
 -- Extend a specific hotel's rental by `days` more days. Charges price × days.
-RegisterNetEvent('nex_hotels:server:extend', function(hotelId, days)
+RegisterNetEvent('nex_hotels:server:extend', function(hotelId, roomId, days)
     local source = source
-    local r = getRentalAtHotel(source, hotelId); if not r then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'You have no rental at this hotel.', 'error'); return
+    hotelId, roomId = tonumber(hotelId), tonumber(roomId)
+    local r = getRentalRoom(source, hotelId, roomId); if not r then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'You have no rental for that room.', 'error'); return
     end
-    local room = GetRoom(hotelId, r.roomId); if not room then return end
+    local room = GetRoom(hotelId, roomId); if not room then return end
 
     days = clampDays(days)
     local total = (room.price or 0) * days
 
     local identifier = BridgeServer.GetIdentifier(source)
-    if not identifier or not (identifierRental[identifier] and identifierRental[identifier][hotelId]) then
+    if not identifier or not getRentalRoom(source, hotelId, roomId) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'No active rental on this character.', 'error'); return
     end
 
@@ -598,26 +692,26 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, days)
         return
     end
 
-    local current = identifierRental[identifier][hotelId].expiresAt or os.time()
+    local current = identifierRental[identifier][hotelId][roomId].expiresAt or os.time()
     if current < os.time() then current = os.time() end  -- never extend from a past expiry
     local newExpires = current + days * 86400
 
     local ok, err = pcall(function()
         return MySQL.update.await(
-            'UPDATE nex_hotel_rentals SET expires_at = FROM_UNIXTIME(?) WHERE hotel_id = ? AND owner_identifier = ?',
-            { newExpires, hotelId, identifier }
+            'UPDATE nex_hotel_rentals SET expires_at = FROM_UNIXTIME(?) WHERE hotel_id = ? AND room_id = ? AND owner_identifier = ?',
+            { newExpires, hotelId, roomId, identifier }
         )
     end)
     if not ok then
-        print(('[nex_hotels] Extension persist failed for %s @ %d: %s'):format(identifier, hotelId, tostring(err)))
+        print(('[nex_hotels] Extension persist failed for %s @ %d/%d: %s'):format(identifier, hotelId, roomId, tostring(err)))
         BridgeServer.RefundPlayer(source, total)
         TriggerClientEvent('nex_hotels:client:notify', source, 'Could not save extension — refunded.', 'error')
         return
     end
 
-    identifierRental[identifier][hotelId].expiresAt = newExpires
-    if playerRental[source] and playerRental[source][hotelId] then
-        playerRental[source][hotelId].expiresAt = newExpires
+    identifierRental[identifier][hotelId][roomId].expiresAt = newExpires
+    if playerRental[source] and playerRental[source][hotelId] and playerRental[source][hotelId][roomId] then
+        playerRental[source][hotelId][roomId].expiresAt = newExpires
     end
 
     -- Mirror the rent-payout logic for extensions (same society cut + tax).
@@ -636,35 +730,37 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, days)
             end
         end
     end
-    if roomKeys[hotelId] and roomKeys[hotelId][r.roomId] then
-        for holderIdentifier in pairs(roomKeys[hotelId][r.roomId]) do
-            if identifierKeys[holderIdentifier] and identifierKeys[holderIdentifier][hotelId] then
-                identifierKeys[holderIdentifier][hotelId].expiresAt = newExpires
+    if roomKeys[hotelId] and roomKeys[hotelId][roomId] then
+        for holderIdentifier in pairs(roomKeys[hotelId][roomId]) do
+            local ik = identifierKeys[holderIdentifier]
+            if ik and ik[hotelId] and ik[hotelId][roomId] then
+                ik[hotelId][roomId].expiresAt = newExpires
             end
             local holderSource = getOnlineSourceFor(holderIdentifier)
             if holderSource then
-                TriggerClientEvent('nex_hotels:client:setKey', holderSource, hotelId, r.roomId, newExpires)
+                TriggerClientEvent('nex_hotels:client:setKey', holderSource, hotelId, roomId, newExpires)
             end
         end
     end
 
-    TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, r.roomId, newExpires)
+    TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, roomId, newExpires)
     TriggerClientEvent('nex_hotels:client:notify', source,
         ('Extended by %d day(s) — $%d.'):format(days, total), 'success')
 end)
 
 -- Player walks out of a SPECIFIC room interior into its hallway.
 -- Rental is preserved; this is just a teleport.
-RegisterNetEvent('nex_hotels:server:leaveRoom', function(hotelId)
+RegisterNetEvent('nex_hotels:server:leaveRoom', function(hotelId, roomId)
     local source = source
-    local r = getAccessAtHotel(source, hotelId); if not r then return end
+    hotelId, roomId = tonumber(hotelId), tonumber(roomId)
+    if not hasRoomAccess(source, hotelId, roomId) then return end
     local hotel = GetHotel(hotelId); if not hotel then return end
-    local room  = GetRoom(hotelId, r.roomId); if not room or not room.entry then return end
+    local room  = GetRoom(hotelId, roomId); if not room or not room.entry then return end
     TriggerClientEvent('nex_hotels:client:exitToHallway', source, hotelId, room.entry)
 end)
 
-local function doCheckout(source, hotelId)
-    local r = getRentalAtHotel(source, hotelId); if not r then return false end
+local function doCheckout(source, hotelId, roomId)
+    local r = getRentalRoom(source, hotelId, roomId); if not r then return false end
     local hotel = GetHotel(hotelId); if not hotel then return false end
 
     -- Resolve the identifier — prefer GetIdentifier, fall back to whatever is
@@ -673,33 +769,34 @@ local function doCheckout(source, hotelId)
     -- character at checkout time would silently leak the cache entry and
     -- subsequent rent attempts would be rejected as duplicates.
     local identifier = BridgeServer.GetIdentifier(source)
-                    or (rentals[hotelId] and rentals[hotelId][r.roomId])
+                    or (rentals[hotelId] and rentals[hotelId][roomId])
 
-    -- Persistently delete this specific rental.
+    -- Persistently delete this specific rental — scoped to the single room so
+    -- the player's OTHER rooms in the same hotel are untouched.
     if identifier then
         MySQL.update.await(
-            'DELETE FROM nex_hotel_rentals WHERE hotel_id = ? AND owner_identifier = ?',
-            { hotelId, identifier }
+            'DELETE FROM nex_hotel_rentals WHERE hotel_id = ? AND room_id = ? AND owner_identifier = ?',
+            { hotelId, roomId, identifier }
         )
     else
         MySQL.update.await('DELETE FROM nex_hotel_rentals WHERE hotel_id = ? AND room_id = ?',
-            { hotelId, r.roomId })
+            { hotelId, roomId })
     end
 
     -- ALWAYS clean up every cache structure so the next rent attempt isn't
     -- blocked by a stale entry, regardless of whether identifier was resolved.
-    if rentals[hotelId] then rentals[hotelId][r.roomId] = nil end
-    detachRentalRecord(identifier, hotelId, source)
-    clearRoomKeys(hotelId, r.roomId, 'Your hotel room key was removed.')
+    if rentals[hotelId] then rentals[hotelId][roomId] = nil end
+    detachRentalRecord(identifier, hotelId, roomId, source)
+    clearRoomKeys(hotelId, roomId, 'Your hotel room key was removed.')
 
-    clearLockState(hotelId, r.roomId)
+    clearLockState(hotelId, roomId)
     broadcastDoorLocks()
-    transferRoomToRecovery(hotelId, r.roomId, identifier)
+    transferRoomToRecovery(hotelId, roomId, identifier)
 
     print(('[nex_hotels] Checkout: src=%d hotel=%d room=%d identifier=%s')
-        :format(source, hotelId, r.roomId, tostring(identifier)))
+        :format(source, hotelId, roomId, tostring(identifier)))
 
-    TriggerClientEvent('nex_hotels:client:clearRental', source, hotelId, nil)
+    TriggerClientEvent('nex_hotels:client:clearRental', source, hotelId, roomId, nil)
     TriggerClientEvent('nex_hotels:client:notify', source,
         ('Checked out of %s. Anything left in storage / safe is in your Recovery Locker.'):format(hotel.name),
         'success')
@@ -707,16 +804,16 @@ local function doCheckout(source, hotelId)
     return true
 end
 
-RegisterNetEvent('nex_hotels:server:checkout', function(hotelId)
-    doCheckout(source, hotelId)
+RegisterNetEvent('nex_hotels:server:checkout', function(hotelId, roomId)
+    doCheckout(source, tonumber(hotelId), tonumber(roomId))
 end)
 
-lib.callback.register('nex_hotels:server:listKeys', function(source, hotelId)
-    hotelId = tonumber(hotelId)
-    local rental = getRentalAtHotel(source, hotelId)
+lib.callback.register('nex_hotels:server:listKeys', function(source, hotelId, roomId)
+    hotelId, roomId = tonumber(hotelId), tonumber(roomId)
+    local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then return false end
 
-    local keys = roomKeys[hotelId] and roomKeys[hotelId][rental.roomId] or {}
+    local keys = roomKeys[hotelId] and roomKeys[hotelId][roomId] or {}
     local out = {}
     for identifier, data in pairs(keys) do
         out[#out + 1] = {
@@ -729,15 +826,15 @@ lib.callback.register('nex_hotels:server:listKeys', function(source, hotelId)
     return out
 end)
 
-RegisterNetEvent('nex_hotels:server:giveKey', function(hotelId, targetSource)
+RegisterNetEvent('nex_hotels:server:giveKey', function(hotelId, roomId, targetSource)
     local source = source
-    hotelId, targetSource = tonumber(hotelId), tonumber(targetSource)
-    if not hotelId or not targetSource or not GetPlayerName(targetSource) then
+    hotelId, roomId, targetSource = tonumber(hotelId), tonumber(roomId), tonumber(targetSource)
+    if not hotelId or not roomId or not targetSource or not GetPlayerName(targetSource) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Player not found.', 'error')
         return
     end
 
-    local rental = getRentalAtHotel(source, hotelId)
+    local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Only the room renter can give keys.', 'error')
         return
@@ -753,8 +850,9 @@ RegisterNetEvent('nex_hotels:server:giveKey', function(hotelId, targetSource)
         TriggerClientEvent('nex_hotels:client:notify', source, 'You already own this room.', 'error')
         return
     end
-    if identifierKeys[holderIdentifier] and identifierKeys[holderIdentifier][hotelId] then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'That player already has a key at this hotel.', 'error')
+    if identifierKeys[holderIdentifier] and identifierKeys[holderIdentifier][hotelId]
+        and identifierKeys[holderIdentifier][hotelId][roomId] then
+        TriggerClientEvent('nex_hotels:client:notify', source, 'That player already has a key to this room.', 'error')
         return
     end
 
@@ -763,7 +861,7 @@ RegisterNetEvent('nex_hotels:server:giveKey', function(hotelId, targetSource)
         MySQL.insert.await([[
             INSERT INTO nex_hotel_room_keys (hotel_id, room_id, holder_identifier, holder_name, granted_by)
             VALUES (?, ?, ?, ?, ?)
-        ]], { hotelId, rental.roomId, holderIdentifier, holderName, ownerIdentifier })
+        ]], { hotelId, roomId, holderIdentifier, holderName, ownerIdentifier })
     end)
     if not ok then
         print(('[nex_hotels] Key grant failed: %s'):format(tostring(err)))
@@ -771,18 +869,18 @@ RegisterNetEvent('nex_hotels:server:giveKey', function(hotelId, targetSource)
         return
     end
 
-    attachKey(holderIdentifier, hotelId, rental.roomId, ownerIdentifier, holderName, ownerIdentifier, targetSource)
+    attachKey(holderIdentifier, hotelId, roomId, ownerIdentifier, holderName, ownerIdentifier, targetSource)
     TriggerClientEvent('nex_hotels:client:notify', source, ('Gave a room key to %s.'):format(holderName), 'success')
     TriggerClientEvent('nex_hotels:client:notify', targetSource, 'You received a hotel room key.', 'success')
 end)
 
-lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId, targetSource)
-    hotelId, targetSource = tonumber(hotelId), tonumber(targetSource)
-    if not hotelId or not targetSource or not GetPlayerName(targetSource) then
+lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId, roomId, targetSource)
+    hotelId, roomId, targetSource = tonumber(hotelId), tonumber(roomId), tonumber(targetSource)
+    if not hotelId or not roomId or not targetSource or not GetPlayerName(targetSource) then
         return { ok = false, message = 'Player not found.' }
     end
 
-    local rental = getRentalAtHotel(source, hotelId)
+    local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then
         return { ok = false, message = 'Only the room renter can give keys.' }
     end
@@ -795,8 +893,9 @@ lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId,
     if ownerIdentifier == holderIdentifier then
         return { ok = false, message = 'You already own this room.' }
     end
-    if identifierKeys[holderIdentifier] and identifierKeys[holderIdentifier][hotelId] then
-        return { ok = false, message = 'That player already has a key at this hotel.' }
+    if identifierKeys[holderIdentifier] and identifierKeys[holderIdentifier][hotelId]
+        and identifierKeys[holderIdentifier][hotelId][roomId] then
+        return { ok = false, message = 'That player already has a key to this room.' }
     end
 
     local holderName = GetPlayerName(targetSource) or holderIdentifier
@@ -804,14 +903,14 @@ lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId,
         MySQL.insert.await([[
             INSERT INTO nex_hotel_room_keys (hotel_id, room_id, holder_identifier, holder_name, granted_by)
             VALUES (?, ?, ?, ?, ?)
-        ]], { hotelId, rental.roomId, holderIdentifier, holderName, ownerIdentifier })
+        ]], { hotelId, roomId, holderIdentifier, holderName, ownerIdentifier })
     end)
     if not ok then
         print(('[nex_hotels] Key grant failed: %s'):format(tostring(err)))
         return { ok = false, message = 'Could not give that key.' }
     end
 
-    attachKey(holderIdentifier, hotelId, rental.roomId, ownerIdentifier, holderName, ownerIdentifier, targetSource)
+    attachKey(holderIdentifier, hotelId, roomId, ownerIdentifier, holderName, ownerIdentifier, targetSource)
     TriggerClientEvent('nex_hotels:client:notify', source, ('Gave a room key to %s.'):format(holderName), 'success')
     TriggerClientEvent('nex_hotels:client:notify', targetSource, 'You received a hotel room key.', 'success')
 
@@ -826,12 +925,12 @@ lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId,
     }
 end)
 
-RegisterNetEvent('nex_hotels:server:removeKey', function(hotelId, holderIdentifier)
+RegisterNetEvent('nex_hotels:server:removeKey', function(hotelId, roomId, holderIdentifier)
     local source = source
-    hotelId = tonumber(hotelId)
+    hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     if type(holderIdentifier) ~= 'string' or holderIdentifier == '' then return end
 
-    local rental = getRentalAtHotel(source, hotelId)
+    local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then
         TriggerClientEvent('nex_hotels:client:notify', source, 'Only the room renter can remove keys.', 'error')
         return
@@ -839,7 +938,7 @@ RegisterNetEvent('nex_hotels:server:removeKey', function(hotelId, holderIdentifi
     local ownerIdentifier = BridgeServer.GetIdentifier(source)
     if not ownerIdentifier then return end
 
-    local keys = roomKeys[hotelId] and roomKeys[hotelId][rental.roomId]
+    local keys = roomKeys[hotelId] and roomKeys[hotelId][roomId]
     if not (keys and keys[holderIdentifier]) then
         TriggerClientEvent('nex_hotels:client:notify', source, 'That key is no longer active.', 'error')
         return
@@ -848,25 +947,25 @@ RegisterNetEvent('nex_hotels:server:removeKey', function(hotelId, holderIdentifi
     MySQL.update.await([[
         DELETE FROM nex_hotel_room_keys
         WHERE hotel_id = ? AND room_id = ? AND holder_identifier = ? AND granted_by = ?
-    ]], { hotelId, rental.roomId, holderIdentifier, ownerIdentifier })
-    detachKey(holderIdentifier, hotelId, rental.roomId, 'Your hotel room key was removed.')
+    ]], { hotelId, roomId, holderIdentifier, ownerIdentifier })
+    detachKey(holderIdentifier, hotelId, roomId, 'Your hotel room key was removed.')
     TriggerClientEvent('nex_hotels:client:notify', source, 'Room key removed.', 'success')
 end)
 
-lib.callback.register('nex_hotels:server:removeKeyByIdentifier', function(source, hotelId, holderIdentifier)
-    hotelId = tonumber(hotelId)
+lib.callback.register('nex_hotels:server:removeKeyByIdentifier', function(source, hotelId, roomId, holderIdentifier)
+    hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     if type(holderIdentifier) ~= 'string' or holderIdentifier == '' then
         return { ok = false, message = 'Invalid key holder.' }
     end
 
-    local rental = getRentalAtHotel(source, hotelId)
+    local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then
         return { ok = false, message = 'Only the room renter can remove keys.' }
     end
     local ownerIdentifier = BridgeServer.GetIdentifier(source)
     if not ownerIdentifier then return { ok = false, message = 'Could not identify your account.' } end
 
-    local keys = roomKeys[hotelId] and roomKeys[hotelId][rental.roomId]
+    local keys = roomKeys[hotelId] and roomKeys[hotelId][roomId]
     if not (keys and keys[holderIdentifier]) then
         return { ok = false, message = 'That key is no longer active.' }
     end
@@ -874,8 +973,8 @@ lib.callback.register('nex_hotels:server:removeKeyByIdentifier', function(source
     MySQL.update.await([[
         DELETE FROM nex_hotel_room_keys
         WHERE hotel_id = ? AND room_id = ? AND holder_identifier = ? AND granted_by = ?
-    ]], { hotelId, rental.roomId, holderIdentifier, ownerIdentifier })
-    detachKey(holderIdentifier, hotelId, rental.roomId, 'Your hotel room key was removed.')
+    ]], { hotelId, roomId, holderIdentifier, ownerIdentifier })
+    detachKey(holderIdentifier, hotelId, roomId, 'Your hotel room key was removed.')
     TriggerClientEvent('nex_hotels:client:notify', source, 'Room key removed.', 'success')
     return { ok = true, message = 'Room key removed.' }
 end)
@@ -891,13 +990,14 @@ lib.callback.register('nex_hotels:server:openStash', function(source, hotelId, r
 end)
 
 -- Renter toggles the lock on a SPECIFIC hotel's room door.
-RegisterNetEvent('nex_hotels:server:toggleDoorLock', function(hotelId)
+RegisterNetEvent('nex_hotels:server:toggleDoorLock', function(hotelId, roomId)
     local source = source
-    local r = getAccessAtHotel(source, hotelId); if not r then return end
-    local current = doorLocks[hotelId] and doorLocks[hotelId][r.roomId]
+    hotelId, roomId = tonumber(hotelId), tonumber(roomId)
+    if not hasRoomAccess(source, hotelId, roomId) then return end
+    local current = doorLocks[hotelId] and doorLocks[hotelId][roomId]
     if current == nil then current = true end
     local newState = not current
-    setLockState(hotelId, r.roomId, newState)
+    setLockState(hotelId, roomId, newState)
     broadcastDoorLocks()
     TriggerClientEvent('nex_hotels:client:notify', source,
         newState and 'Room door locked.' or 'Room door unlocked.', 'success')
@@ -1101,15 +1201,16 @@ RegisterNetEvent('nex_hotels:server:admin:deleteHotel', function(id)
         if rentals[id] then
             for roomId, identifier in pairs(rentals[id]) do
                 clearRoomKeys(id, roomId, 'Your hotel room key was removed.')
-                detachRentalRecord(identifier, id, nil)
+                detachRentalRecord(identifier, id, roomId, nil)
             end
             rentals[id] = nil
         end
         for src, hotelMap in pairs(playerRental) do
             if hotelMap[id] then
-                hotelMap[id] = nil
+                hotelMap[id] = nil  -- every room this src held at the hotel
                 if next(hotelMap) == nil then playerRental[src] = nil end
-                TriggerClientEvent('nex_hotels:client:clearRental', src, id, exitCoords)
+                -- nil roomId = clear ALL of this player's rooms at the hotel.
+                TriggerClientEvent('nex_hotels:client:clearRental', src, id, nil, exitCoords)
                 TriggerClientEvent('nex_hotels:client:notify', src, 'Your hotel was removed by an admin.', 'warning')
             end
         end
@@ -1167,17 +1268,17 @@ RegisterNetEvent('nex_hotels:server:admin:deleteRoom', function(hotelId, roomId)
     if DeleteRoom(hotelId, roomId) then
         if prevIdentifier then
             clearRoomKeys(hotelId, roomId, 'Your hotel room key was removed.')
-            detachRentalRecord(prevIdentifier, hotelId, nil)
+            detachRentalRecord(prevIdentifier, hotelId, roomId, nil)
             if rentals[hotelId] then rentals[hotelId][roomId] = nil end
         end
         transferRoomToRecovery(hotelId, roomId, prevIdentifier)
         for src, hotelMap in pairs(playerRental) do
-            local r = hotelMap[hotelId]
-            if r and r.roomId == roomId then
-                hotelMap[hotelId] = nil
+            if hotelMap[hotelId] and hotelMap[hotelId][roomId] then
+                hotelMap[hotelId][roomId] = nil
+                if next(hotelMap[hotelId]) == nil then hotelMap[hotelId] = nil end
                 if next(hotelMap) == nil then playerRental[src] = nil end
                 local h = GetHotel(hotelId)
-                TriggerClientEvent('nex_hotels:client:clearRental', src, hotelId, h and h.exit or nil)
+                TriggerClientEvent('nex_hotels:client:clearRental', src, hotelId, roomId, h and h.exit or nil)
             end
         end
         TriggerClientEvent('nex_hotels:client:notify', source, 'Room deleted.', 'success')

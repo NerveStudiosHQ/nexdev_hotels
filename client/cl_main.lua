@@ -10,11 +10,12 @@ local occupancy = {}         -- { [hotelId] = { roomId, roomId, ... } } — arra
 local doorLocks = {}         -- { [hotelId] = { [roomId] = true|false } } — true=locked, false=unlocked
 local blips = {}             -- [hotelId] = blip handle (hotel map blips)
 local peds  = {}             -- [hotelId] = ped handle
--- A character can have one rental per hotel and rent at multiple hotels at once.
-local myRentals = {}         -- [hotelId] = { roomId, expiresAt }
-local myKeys = {}            -- [hotelId] = { roomId, expiresAt } granted by a renter
-local rentalBlips = {}       -- [hotelId] = blip handle (private GPS marker per rented hotel)
-local doorInteracted = {}    -- [hotelId] = true once the renter has touched their door
+-- A character can hold several rooms per hotel (Config.RentLimits.PerHotel) and
+-- rent at multiple hotels at once. Every per-hotel cache is nested by roomId.
+local myRentals = {}         -- [hotelId][roomId] = { roomId, expiresAt }
+local myKeys = {}            -- [hotelId][roomId] = { roomId, expiresAt } granted by a renter
+local rentalBlips = {}       -- [hotelId][roomId] = blip handle (private GPS marker per rented room)
+local doorInteracted = {}    -- [hotelId][roomId] = true once the renter has touched that door
                               --             (suppresses GPS blip + cone marker after that)
 local insideRoom = nil       -- { hotelId, roomId } — set when player teleports in
 local enteredAt = 0          -- GetGameTimer() when player teleported in
@@ -46,10 +47,18 @@ local function findRoom(hotel, id)
     for _, r in ipairs(hotel.rooms) do if r.id == id then return r end end
 end
 
+-- Merged per-room access: [hotelId][roomId] = { roomId, expiresAt }. A room you
+-- rent takes precedence over a key to the same room.
 local function buildRoomAccess()
     local access = {}
-    for hotelId, r in pairs(myKeys) do access[hotelId] = r end
-    for hotelId, r in pairs(myRentals) do access[hotelId] = r end
+    for hotelId, rooms in pairs(myKeys) do
+        access[hotelId] = access[hotelId] or {}
+        for roomId, r in pairs(rooms) do access[hotelId][roomId] = r end
+    end
+    for hotelId, rooms in pairs(myRentals) do
+        access[hotelId] = access[hotelId] or {}
+        for roomId, r in pairs(rooms) do access[hotelId][roomId] = r end
+    end
     return access
 end
 
@@ -136,25 +145,34 @@ local function isMyDoorLocked(hotelId, roomId)
     return s
 end
 
-local function clearRentalBlipFor(hotelId)
-    local b = rentalBlips[hotelId]
-    if b and DoesBlipExist(b) then
-        SetBlipRoute(b, false)
-        RemoveBlip(b)
+-- Clear one room's blip, or (roomId == nil) every blip at the hotel.
+local function clearRentalBlipFor(hotelId, roomId)
+    local hotelBlips = rentalBlips[hotelId]
+    if not hotelBlips then return end
+    local function drop(b)
+        if b and DoesBlipExist(b) then SetBlipRoute(b, false); RemoveBlip(b) end
     end
-    rentalBlips[hotelId] = nil
+    if roomId ~= nil then
+        drop(hotelBlips[roomId])
+        hotelBlips[roomId] = nil
+        if next(hotelBlips) == nil then rentalBlips[hotelId] = nil end
+    else
+        for _, b in pairs(hotelBlips) do drop(b) end
+        rentalBlips[hotelId] = nil
+    end
 end
 
 local function clearAllRentalBlips()
     for hotelId in pairs(rentalBlips) do clearRentalBlipFor(hotelId) end
 end
 
-local function showRentalBlip(hotelId)
-    clearRentalBlipFor(hotelId)
-    local r = myRentals[hotelId]; if not r then return end
+local function showRentalBlip(hotelId, roomId)
+    clearRentalBlipFor(hotelId, roomId)
+    local rooms = myRentals[hotelId]; if not rooms then return end
+    if not rooms[roomId] then return end
     local hotel; for _, h in ipairs(hotels) do if h.id == hotelId then hotel = h; break end end
     if not hotel then return end
-    local room; for _, x in ipairs(hotel.rooms) do if x.id == r.roomId then room = x; break end end
+    local room; for _, x in ipairs(hotel.rooms) do if x.id == roomId then room = x; break end end
     if not room or not room.entry then return end
 
     local b = AddBlipForCoord(room.entry.x, room.entry.y, room.entry.z)
@@ -167,11 +185,14 @@ local function showRentalBlip(hotelId)
     BeginTextCommandSetBlipName('STRING')
     AddTextComponentSubstringPlayerName(('Your Room — %s'):format(room.label or ''))
     EndTextCommandSetBlipName(b)
-    rentalBlips[hotelId] = b
+    rentalBlips[hotelId] = rentalBlips[hotelId] or {}
+    rentalBlips[hotelId][roomId] = b
 end
 
 local function refreshAllRentalBlips()
-    for hotelId in pairs(myRentals) do showRentalBlip(hotelId) end
+    for hotelId, rooms in pairs(myRentals) do
+        for roomId in pairs(rooms) do showRentalBlip(hotelId, roomId) end
+    end
 end
 
 --- Safely teleport a player so they don't fall through MLO floors / under the map.
@@ -362,26 +383,35 @@ RegisterNetEvent('nex_hotels:client:notify', function(msg, type)
 end)
 
 RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, expiresAt)
-    myRentals[hotelId] = { roomId = roomId, expiresAt = expiresAt }
-    doorInteracted[hotelId] = nil  -- new rental → re-show wayfinding indicators
-    showRentalBlip(hotelId)
-    -- If the rent screen is open AT THIS hotel, push the updated rental info so the
-    -- countdown banner updates live.
+    myRentals[hotelId] = myRentals[hotelId] or {}
+    myRentals[hotelId][roomId] = { roomId = roomId, expiresAt = expiresAt }
+    doorInteracted[hotelId] = doorInteracted[hotelId] or {}
+    doorInteracted[hotelId][roomId] = nil  -- new rental → re-show wayfinding indicators
+    showRentalBlip(hotelId, roomId)
+    -- If the rent screen is open AT THIS hotel, push the room so its banner /
+    -- countdown updates live (covers both a fresh rent and an extension).
     if rentOpen and rentHotelId == hotelId then
         SendNUIMessage({
-            action = 'syncRentRental',
+            action = 'syncRentRoom',
             data = { rental = { hotelId = hotelId, roomId = roomId, expiresAt = expiresAt } },
         })
     end
 end)
 
 RegisterNetEvent('nex_hotels:client:setKey', function(hotelId, roomId, expiresAt)
-    myKeys[hotelId] = { roomId = roomId, expiresAt = expiresAt }
+    myKeys[hotelId] = myKeys[hotelId] or {}
+    myKeys[hotelId][roomId] = { roomId = roomId, expiresAt = expiresAt }
 end)
 
-RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, exitCoords)
-    myKeys[hotelId] = nil
-    if insideRoom and insideRoom.hotelId == hotelId and not myRentals[hotelId] then
+RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, roomId, exitCoords)
+    if myKeys[hotelId] then
+        myKeys[hotelId][roomId] = nil
+        if next(myKeys[hotelId]) == nil then myKeys[hotelId] = nil end
+    end
+    -- Only kick the player out if they were inside THIS exact room on a key
+    -- (not one they also rent themselves).
+    local owns = myRentals[hotelId] and myRentals[hotelId][roomId]
+    if insideRoom and insideRoom.hotelId == hotelId and insideRoom.roomId == roomId and not owns then
         insideRoom = nil
         enteredAt = 0
         TriggerEvent('nex_hotels:client:exitRoomZones')
@@ -411,20 +441,39 @@ RegisterNetEvent('nex_hotels:client:doorLocks', function(data)
     TriggerEvent('nex_hotels:client:doorLocksChanged')
 end)
 
-RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, exitCoords)
-    -- Remove this specific hotel's rental.
-    myRentals[hotelId] = nil
-    myKeys[hotelId] = nil
-    doorInteracted[hotelId] = nil
-    clearRentalBlipFor(hotelId)
+RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, roomId, exitCoords)
+    -- roomId given → drop that one room; roomId nil → drop every room at the hotel
+    -- (used when a whole hotel is deleted).
+    if roomId ~= nil then
+        if myRentals[hotelId] then
+            myRentals[hotelId][roomId] = nil
+            if next(myRentals[hotelId]) == nil then myRentals[hotelId] = nil end
+        end
+        if myKeys[hotelId] then
+            myKeys[hotelId][roomId] = nil
+            if next(myKeys[hotelId]) == nil then myKeys[hotelId] = nil end
+        end
+        if doorInteracted[hotelId] then doorInteracted[hotelId][roomId] = nil end
+        clearRentalBlipFor(hotelId, roomId)
+    else
+        myRentals[hotelId] = nil
+        myKeys[hotelId] = nil
+        doorInteracted[hotelId] = nil
+        clearRentalBlipFor(hotelId)
+    end
 
-    -- If the player was inside this hotel's room, also clear interior state.
-    if insideRoom and insideRoom.hotelId == hotelId then
+    -- If the player was inside an affected room, also clear interior state.
+    if insideRoom and insideRoom.hotelId == hotelId and (roomId == nil or insideRoom.roomId == roomId) then
         insideRoom = nil
         enteredAt = 0
         TriggerEvent('nex_hotels:client:exitRoomZones')
         if exitCoords then teleport(exitCoords) end
         unloadRoomIpls()
+    end
+
+    -- Keep an open rent screen in sync (e.g. checking out one room of several).
+    if rentOpen and rentHotelId == hotelId then
+        SendNUIMessage({ action = 'syncRentRoomClear', data = { hotelId = hotelId, roomId = roomId } })
     end
 end)
 
@@ -493,9 +542,15 @@ local function openRentMenu(hotel)
     rentOpen = true
     rentHotelId = hotel.id
 
-    -- Pass only the rental at THIS hotel (a player may have rentals at others).
-    local myHere = myRentals[hotel.id]
-    local rentalForUI = myHere and { hotelId = hotel.id, roomId = myHere.roomId, expiresAt = myHere.expiresAt } or nil
+    -- Pass every room the player holds at THIS hotel (a player may rent several
+    -- here, and also have rentals at other hotels).
+    local rentalsForUI = {}
+    local mine = myRentals[hotel.id]
+    if mine then
+        for roomId, r in pairs(mine) do
+            rentalsForUI[#rentalsForUI + 1] = { hotelId = hotel.id, roomId = roomId, expiresAt = r.expiresAt }
+        end
+    end
 
     SetNuiFocus(true, true)
     SendNUIMessage({
@@ -503,7 +558,7 @@ local function openRentMenu(hotel)
         data = {
             hotel = hotel,
             occupancy = occupancy[hotel.id] or {},
-            rental = rentalForUI,
+            rentals = rentalsForUI,
             accent = (Config.Theme and Config.Theme.AccentColor) or '#FFFFFF',
         },
     })
@@ -522,55 +577,58 @@ RegisterNUICallback('rentClose', function(_, cb)
 end)
 
 RegisterNUICallback('rentRoom', function(data, cb)
+    -- Rent another room. Leave the screen open so the player can rent more
+    -- (up to Config.RentLimits) or manage what they have.
     if data and data.hotelId and data.roomId then
         TriggerServerEvent('nex_hotels:server:rent', data.hotelId, data.roomId, data.days or 1)
     end
-    closeRentMenu()
     cb({ ok = true })
 end)
 
 RegisterNUICallback('rentExtend', function(data, cb)
-    -- Pay for `days` more days at the rent screen's currently-open hotel.
-    if data and data.days and rentHotelId then
-        TriggerServerEvent('nex_hotels:server:extend', rentHotelId, data.days)
+    -- Pay for `days` more days on a specific room at the open hotel.
+    if data and data.roomId and data.days and rentHotelId then
+        TriggerServerEvent('nex_hotels:server:extend', rentHotelId, data.roomId, data.days)
     end
     cb({ ok = true })
 end)
 
-RegisterNUICallback('rentCheckout', function(_, cb)
-    -- Check out of the hotel the rent screen is currently open at.
-    if rentHotelId then
-        TriggerServerEvent('nex_hotels:server:checkout', rentHotelId)
+RegisterNUICallback('rentCheckout', function(data, cb)
+    -- Check out of ONE room at the open hotel; other rooms are kept.
+    if rentHotelId and data and data.roomId then
+        TriggerServerEvent('nex_hotels:server:checkout', rentHotelId, data.roomId)
     end
-    closeRentMenu()
     cb({ ok = true })
 end)
 
-RegisterNUICallback('rentManageKeys', function(_, cb)
-    if not rentHotelId or not myRentals[rentHotelId] then
+RegisterNUICallback('rentManageKeys', function(data, cb)
+    local roomId = data and tonumber(data.roomId)
+    if not rentHotelId or not roomId or not (myRentals[rentHotelId] and myRentals[rentHotelId][roomId]) then
         cb({ ok = false, message = 'Only the room renter can manage keys.' })
         return
     end
-    local keys = lib.callback.await('nex_hotels:server:listKeys', false, rentHotelId)
+    local keys = lib.callback.await('nex_hotels:server:listKeys', false, rentHotelId, roomId)
     cb({ ok = keys ~= false, keys = keys or {}, message = keys == false and 'Could not load room keys.' or nil })
 end)
 
 RegisterNUICallback('rentGiveKey', function(data, cb)
-    if not rentHotelId then
-        cb({ ok = false, message = 'No hotel selected.' })
+    local roomId = data and tonumber(data.roomId)
+    if not rentHotelId or not roomId then
+        cb({ ok = false, message = 'No room selected.' })
         return
     end
     local playerId = data and tonumber(data.playerId)
-    local result = lib.callback.await('nex_hotels:server:giveKeyById', false, rentHotelId, playerId)
+    local result = lib.callback.await('nex_hotels:server:giveKeyById', false, rentHotelId, roomId, playerId)
     cb(result or { ok = false, message = 'Could not give that key.' })
 end)
 
 RegisterNUICallback('rentRemoveKey', function(data, cb)
-    if not rentHotelId then
-        cb({ ok = false, message = 'No hotel selected.' })
+    local roomId = data and tonumber(data.roomId)
+    if not rentHotelId or not roomId then
+        cb({ ok = false, message = 'No room selected.' })
         return
     end
-    local result = lib.callback.await('nex_hotels:server:removeKeyByIdentifier', false, rentHotelId, data and data.identifier)
+    local result = lib.callback.await('nex_hotels:server:removeKeyByIdentifier', false, rentHotelId, roomId, data and data.identifier)
     cb(result or { ok = false, message = 'Could not remove that key.' })
 end)
 
@@ -694,30 +752,33 @@ CreateThread(function()
             -- Renter-only in-room interactions (storage / safe / clothing / minibar).
             -- Always active for any room you currently rent, gated by proximity.
             -- Doors are handled separately by the keycap [E] indicator.
-            for hotelId, r in pairs(buildRoomAccess()) do
+            for hotelId, rooms in pairs(buildRoomAccess()) do
                 local hotel = findHotel(hotelId)
-                local room  = findRoom(hotel, r.roomId)
-                if hotel and room then
-                    local promptText, action
-                    if room.storage and distSq(room.storage, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                        promptText, action = '[E] Open Storage', function() openStash(hotel, room, 'storage') end
-                    elseif room.safe and distSq(room.safe, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                        promptText, action = '[E] Open Safe', function() openStash(hotel, room, 'safe') end
-                    elseif room.clothing and distSq(room.clothing, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                        promptText, action = '[E] Change Clothes', function() openClothing(hotel, room) end
-                    elseif room.minibar and distSq(room.minibar, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
-                        promptText, action = '[E] Minibar', function() openMinibar(hotel, room) end
-                    end
-
-                    if promptText then
-                        sleep = 0; handled = true
-                        showPrompt(promptText)
-                        if IsControlJustReleased(0, Config.InteractKey) then
-                            hidePrompt(); action()
+                for roomId in pairs(rooms) do
+                    local room = findRoom(hotel, roomId)
+                    if hotel and room then
+                        local promptText, action
+                        if room.storage and distSq(room.storage, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                            promptText, action = '[E] Open Storage', function() openStash(hotel, room, 'storage') end
+                        elseif room.safe and distSq(room.safe, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                            promptText, action = '[E] Open Safe', function() openStash(hotel, room, 'safe') end
+                        elseif room.clothing and distSq(room.clothing, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                            promptText, action = '[E] Change Clothes', function() openClothing(hotel, room) end
+                        elseif room.minibar and distSq(room.minibar, pcoords.x, pcoords.y, pcoords.z) < INT_DIST_SQ then
+                            promptText, action = '[E] Minibar', function() openMinibar(hotel, room) end
                         end
-                        break
+
+                        if promptText then
+                            sleep = 0; handled = true
+                            showPrompt(promptText)
+                            if IsControlJustReleased(0, Config.InteractKey) then
+                                hidePrompt(); action()
+                            end
+                            break
+                        end
                     end
                 end
+                if handled then break end
             end
         end
 
@@ -786,21 +847,24 @@ CreateThread(function()
         if next(access) then
             local pcoords = GetEntityCoords(PlayerPedId())
             local pressed = IsControlJustReleased(0, 38)
-            local closestD2, closestHotelId, closestInd, closestLocked
+            local closestD2, closestHotelId, closestRoomId, closestInd, closestLocked
 
-            for hotelId, r in pairs(access) do
+            for hotelId, rooms in pairs(access) do
                 local hotel = findHotel(hotelId)
-                local room  = findRoom(hotel, r.roomId)
-                if hotel and room then
-                    local ind = getDoorIndicator(room)
-                    if ind then
-                        local dx, dy, dz = pcoords.x - ind.x, pcoords.y - ind.y, pcoords.z - ind.z
-                        local d2 = dx*dx + dy*dy + dz*dz
-                        if d2 < SHOW_RANGE_SQ and (not closestD2 or d2 < closestD2) then
-                            closestD2      = d2
-                            closestHotelId = hotelId
-                            closestInd     = ind
-                            closestLocked  = isMyDoorLocked(hotelId, r.roomId)
+                for roomId in pairs(rooms) do
+                    local room = findRoom(hotel, roomId)
+                    if hotel and room then
+                        local ind = getDoorIndicator(room)
+                        if ind then
+                            local dx, dy, dz = pcoords.x - ind.x, pcoords.y - ind.y, pcoords.z - ind.z
+                            local d2 = dx*dx + dy*dy + dz*dz
+                            if d2 < SHOW_RANGE_SQ and (not closestD2 or d2 < closestD2) then
+                                closestD2      = d2
+                                closestHotelId = hotelId
+                                closestRoomId  = roomId
+                                closestInd     = ind
+                                closestLocked  = isMyDoorLocked(hotelId, roomId)
+                            end
                         end
                     end
                 end
@@ -822,11 +886,12 @@ CreateThread(function()
                 end
 
                 if pressed and closestD2 < INTERACT_RANGE_SQ then
-                    TriggerServerEvent('nex_hotels:server:toggleDoorLock', closestHotelId)
-                    -- Player has found their door — drop the wayfinding indicators:
-                    -- the GPS blip + route AND the floating cone above the door.
-                    doorInteracted[closestHotelId] = true
-                    clearRentalBlipFor(closestHotelId)
+                    TriggerServerEvent('nex_hotels:server:toggleDoorLock', closestHotelId, closestRoomId)
+                    -- Player has found their door — drop the wayfinding indicators for
+                    -- THIS room: the GPS blip + route AND the floating cone above the door.
+                    doorInteracted[closestHotelId] = doorInteracted[closestHotelId] or {}
+                    doorInteracted[closestHotelId][closestRoomId] = true
+                    clearRentalBlipFor(closestHotelId, closestRoomId)
                 end
             end
         end
@@ -853,29 +918,32 @@ CreateThread(function()
 
         if next(myRentals) and not insideRoom then
             local pcoords = GetEntityCoords(PlayerPedId())
-            for hotelId, r in pairs(myRentals) do
-                -- Once the renter has touched their door at this hotel, the
-                -- cone is no longer needed — they've found the place.
-                if not doorInteracted[hotelId] then
-                    local hotel = findHotel(hotelId)
-                    local room  = findRoom(hotel, r.roomId)
-                    if room and room.entry then
-                        local dx = pcoords.x - room.entry.x
-                        local dy = pcoords.y - room.entry.y
-                        local dz = pcoords.z - room.entry.z
-                        if (dx*dx + dy*dy + dz*dz) < (50.0 * 50.0) then
-                            sleep = 0
-                            local t = GetGameTimer() * 0.003
-                            local pulse = 0.85 + math.sin(t) * 0.15
-                            local zOff = 1.4 + math.sin(t) * 0.10
-                            DrawMarker(
-                                0,
-                                room.entry.x, room.entry.y, room.entry.z + zOff,
-                                0, 0, 0, 180.0, 0, 0,
-                                0.55 * pulse, 0.55 * pulse, 0.55 * pulse,
-                                255, 255, 255, 200,
-                                true, true, 2, false, nil, nil, false
-                            )
+            for hotelId, rooms in pairs(myRentals) do
+                local hotel = findHotel(hotelId)
+                for roomId in pairs(rooms) do
+                    -- Once the renter has touched a given door, its cone is no
+                    -- longer needed — they've found that room.
+                    local interacted = doorInteracted[hotelId] and doorInteracted[hotelId][roomId]
+                    if not interacted then
+                        local room = findRoom(hotel, roomId)
+                        if room and room.entry then
+                            local dx = pcoords.x - room.entry.x
+                            local dy = pcoords.y - room.entry.y
+                            local dz = pcoords.z - room.entry.z
+                            if (dx*dx + dy*dy + dz*dz) < (50.0 * 50.0) then
+                                sleep = 0
+                                local t = GetGameTimer() * 0.003
+                                local pulse = 0.85 + math.sin(t) * 0.15
+                                local zOff = 1.4 + math.sin(t) * 0.10
+                                DrawMarker(
+                                    0,
+                                    room.entry.x, room.entry.y, room.entry.z + zOff,
+                                    0, 0, 0, 180.0, 0, 0,
+                                    0.55 * pulse, 0.55 * pulse, 0.55 * pulse,
+                                    255, 255, 255, 200,
+                                    true, true, 2, false, nil, nil, false
+                                )
+                            end
                         end
                     end
                 end
@@ -897,21 +965,24 @@ RegisterCommand('togglehotellock', function()
 
     -- If player is inside one of their rooms, toggle that. Otherwise pick the
     -- nearest rented room's outside door.
-    local targetHotelId
-    if insideRoom and access[insideRoom.hotelId] then
-        targetHotelId = insideRoom.hotelId
+    local targetHotelId, targetRoomId
+    if insideRoom and access[insideRoom.hotelId] and access[insideRoom.hotelId][insideRoom.roomId] then
+        targetHotelId, targetRoomId = insideRoom.hotelId, insideRoom.roomId
     else
         local pcoords = GetEntityCoords(PlayerPedId())
         local bestDist
-        for hotelId, r in pairs(access) do
-            local hotel = findHotel(hotelId); local room = findRoom(hotel, r.roomId)
-            if room and room.entry then
-                local dx = pcoords.x - room.entry.x
-                local dy = pcoords.y - room.entry.y
-                local dz = pcoords.z - room.entry.z
-                local d2 = dx*dx + dy*dy + dz*dz
-                if not bestDist or d2 < bestDist then
-                    bestDist, targetHotelId = d2, hotelId
+        for hotelId, rooms in pairs(access) do
+            local hotel = findHotel(hotelId)
+            for roomId in pairs(rooms) do
+                local room = findRoom(hotel, roomId)
+                if room and room.entry then
+                    local dx = pcoords.x - room.entry.x
+                    local dy = pcoords.y - room.entry.y
+                    local dz = pcoords.z - room.entry.z
+                    local d2 = dx*dx + dy*dy + dz*dz
+                    if not bestDist or d2 < bestDist then
+                        bestDist, targetHotelId, targetRoomId = d2, hotelId, roomId
+                    end
                 end
             end
         end
@@ -921,7 +992,7 @@ RegisterCommand('togglehotellock', function()
         lib.notify({ description = 'Get closer to your room\'s door.', type = 'error' })
         return
     end
-    TriggerServerEvent('nex_hotels:server:toggleDoorLock', targetHotelId)
+    TriggerServerEvent('nex_hotels:server:toggleDoorLock', targetHotelId, targetRoomId)
 end, false)
 RegisterKeyMapping('togglehotellock', 'Toggle hotel room door lock', 'keyboard', '')
 
@@ -936,7 +1007,7 @@ end)
 AddEventHandler('nex_hotels:internal:leaveRoom', function()
     if not insideRoom then return end
     if (GetGameTimer() - enteredAt) <= LEAVE_COOLDOWN_MS then return end
-    TriggerServerEvent('nex_hotels:server:leaveRoom', insideRoom.hotelId)
+    TriggerServerEvent('nex_hotels:server:leaveRoom', insideRoom.hotelId, insideRoom.roomId)
 end)
 
 AddEventHandler('nex_hotels:internal:openStash', function(hotelId, roomId, kind)
