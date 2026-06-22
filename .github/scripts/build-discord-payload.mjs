@@ -6,9 +6,15 @@ import { getFxFileMatcher } from './fxmanifest-files.mjs';
 const env = process.env;
 const req = (n) => { if (!env[n]) throw new Error(`Missing env: ${n}`); return env[n]; };
 
-const TOKEN        = req('DISCORD_BOT_TOKEN');
-const CHANNEL_ID   = req('DISCORD_CHANNEL_ID');
-const BRAND_NAME   = env.BRAND_NAME?.trim() || 'NEX Development';
+// HTTP header values must be ByteStrings (each char <= 0xFF). Secrets pasted
+// from some editors carry a leading BOM (U+FEFF, 65279) or other non-Latin1
+// characters, which makes `fetch` throw before the request is even sent. Strip
+// anything outside Latin1 from values that end up in a header.
+const headerSafe = (s) => String(s ?? '').replace(/[^\x00-\xFF]/g, '').trim();
+
+const TOKEN        = headerSafe(req('DISCORD_BOT_TOKEN'));
+const CHANNEL_ID   = req('DISCORD_CHANNEL_ID').trim();
+const BRAND_NAME   = headerSafe(env.BRAND_NAME) || 'NEX Development';
 const COLOR_HEX    = (env.EMBED_COLOR?.trim() || '#FF3B3B').replace(/^#/, '');
 const REPO_OWNER   = req('REPO_OWNER');
 const REPO_NAME    = req('REPO_NAME');

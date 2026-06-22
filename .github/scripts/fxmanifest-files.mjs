@@ -62,10 +62,26 @@ function globToRegex(glob) {
 
 export function getFxFileMatcher(manifestPath = 'fxmanifest.lua') {
   if (!existsSync(manifestPath)) return () => true;
-  const patterns = parseManifestPatterns(readFileSync(manifestPath, 'utf8'));
+  const text = readFileSync(manifestPath, 'utf8');
+  const patterns = parseManifestPatterns(text);
   const regexes = patterns.map(globToRegex);
+
+  // The ui_page bundle (e.g. web/dist) is compiled from source living beside
+  // it (web/src, package.json, vite config). The manifest only declares the
+  // dist files, which would drop UI source commits from release notes — so
+  // treat the ui_page's whole top-level folder as part of the resource. Those
+  // files still collapse to `web/*` in the changed-files list.
+  const uiPrefixes = [];
+  const uiRe = /^\s*ui_page\s+['"]([^'"@]+)['"]/gm;
+  let m;
+  while ((m = uiRe.exec(text)) !== null) {
+    const top = m[1].split('/')[0];
+    if (top && top !== m[1]) uiPrefixes.push(top + '/');
+  }
+
   return (file) => {
     if (file === manifestPath) return true;
+    if (uiPrefixes.some(p => file.startsWith(p))) return true;
     return regexes.some(r => r.test(file));
   };
 }
