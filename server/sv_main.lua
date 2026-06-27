@@ -321,6 +321,49 @@ local function transferRoomToRecovery(hotelId, roomId, identifier)
     pcall(exports.ox_inventory.ClearInventory, exports.ox_inventory, stashId('safe',    hotelId, roomId))
 end
 
+--- ─── Recovery locker: take-only enforcement ─────────────────
+--- Players may RETRIEVE items from their recovery locker but not deposit into it,
+--- so it can't be abused as free, oversized storage. We reject any player-driven
+--- inventory move whose destination is a recovery stash, except reshuffling items
+--- already inside that same locker.
+---
+--- NOTE: the automatic checkout / expiry / admin transfer in transferRoomToRecovery
+--- uses ox_inventory's AddItem export, which does NOT pass through this hook — so
+--- recovering a renter's belongings still works exactly as before.
+local recoveryHookRegistered = false
+
+local function registerRecoveryTakeOnlyHook()
+    if recoveryHookRegistered then return end
+    if Config.RecoveryTakeOnly == false then return end
+    if GetResourceState('ox_inventory') ~= 'started' then return end
+
+    -- pcall-guarded: if this ox_inventory build lacks registerHook we simply fall
+    -- back to the original behavior (deposits allowed) rather than erroring.
+    local ok = pcall(function()
+        exports.ox_inventory:registerHook('swapItems', function(payload)
+            local to = payload.toInventory
+            -- Block only when the destination is a recovery locker AND the item is
+            -- coming from elsewhere (a deposit). Same-locker reshuffles pass through.
+            if type(to) == 'string' and to:find('^nex_hotel_recovery_') and to ~= payload.fromInventory then
+                return false  -- cancel the move; the item snaps back to its origin
+            end
+        end)
+    end)
+
+    if ok then recoveryHookRegistered = true end
+end
+
+-- Register once ox_inventory is up (it can start a moment after this resource).
+CreateThread(function()
+    for _ = 1, 30 do
+        if GetResourceState('ox_inventory') == 'started' then
+            registerRecoveryTakeOnlyHook()
+            return
+        end
+        Wait(1000)
+    end
+end)
+
 local function registerRoomStashes(hotel, room)
     if GetResourceState('ox_inventory') ~= 'started' then return end
     if room.storage then

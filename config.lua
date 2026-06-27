@@ -116,6 +116,15 @@ Config.StashCapacity = {
     recovery = { slots = 100, weight = 200000 },
 }
 
+-- ─── Recovery locker behavior ────────────────────────────────
+-- When true, the recovery locker is TAKE-ONLY: players can retrieve items that
+-- were moved there when a rental ended, but cannot deposit items back into it
+-- (so it can't be abused as a free, oversized storage stash). The automatic
+-- transfer of a room's contents into the locker when a rental ends is unaffected
+-- either way. Set to false to let players freely store items in their locker.
+-- Requires ox_inventory. Takes effect after a resource restart.
+Config.RecoveryTakeOnly = true
+
 -- ─── Minibar (ox_inventory shop) ─────────────────────────────
 -- Each room with a minibar coord registers a private shop with this stock.
 -- Stock is per-room; restocked when the resource restarts. Item names must
