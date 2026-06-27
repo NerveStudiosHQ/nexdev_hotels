@@ -3,6 +3,19 @@
 All notable changes to **nex_hotels**. The latest entry here is what gets
 published to the release post, so keep the top section curated.
 
+## v1.0.6 — 2026-06-26
+
+## Added
+- **Take-only recovery locker** — the front-desk recovery locker (where a room's storage + safe contents are moved when a rental ends) can now be made retrieve-only. Renters can still pull their recovered belongings out, but can no longer deposit items into it, so it can't be abused as a free, oversized stash. Toggle with the new **`Config.RecoveryTakeOnly`** (on by default); set it to `false` to keep the old freely-storable behavior. The automatic transfer of a room's items into the locker when a rental ends is unaffected either way.
+
+## Notes
+- Enforced entirely server-side via an `ox_inventory` `swapItems` hook, so it applies to every renter with no client changes. If your `ox_inventory` build predates `registerHook`, the feature safely no-ops back to the old behavior instead of erroring.
+
+## Changed Files
+- `config.lua` — new `Config.RecoveryTakeOnly` option.
+- `server/sv_main.lua` — deposit-blocking hook for recovery lockers.
+- `fxmanifest.lua` — version bump.
+
 ## v1.0.3-hotfix1 — 2026-05-29
 
 ## Fixed
