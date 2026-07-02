@@ -40,8 +40,5 @@ dependencies {
 
 escrow_ignore {
     'config.lua',
-    'locale.lua',
-    'locales/*.json',
-    'bridge/framework.lua',
-    'bridge/sv_framework.lua',
+    'bridge/*.lua',
 }
