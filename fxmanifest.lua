@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 name 'nex_hotels'
-author 'NEX Development | Donk'
+author 'NEX.dev (donk & wreckz)'
 version '1.0.6'
 description 'Hotel system with in-game admin setup | Multi-Framework'
 
