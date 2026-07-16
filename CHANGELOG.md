@@ -3,6 +3,20 @@
 All notable changes to **nex_hotels**. The latest entry here is what gets
 published to the release post, so keep the top section curated.
 
+## v1.0.7 — 2026-07-16
+
+## Added
+- **Fully localized management panel** — every string in the admin (`/hoteladmin`) and owner (`/myhotel`) interface now comes from the locale files: the sidebar, hotel details (coordinates, description, map blip, front-desk ped, pricing & interior, ownership), the rooms & elevators tabs, all create/edit modals, confirm/prompt dialogs, button tooltips, the in-world picker HUD, and the door keycap. Spanish ships fully translated; a translation that omits a key still falls back to English automatically, same as before.
+
+## Notes
+- 152 new `ui` keys in `locales/<code>.json`. If you maintain a custom locale file, copy the new block from `en.json` and translate at your leisure — nothing breaks if you don't.
+
+## Changed Files
+- `locales/en.json`, `locales/es.json` — new management-panel `ui` keys.
+- `web/src/**` — management components read every string from the locale provider.
+- `web/build/**` — the compiled UI is now committed to the repo.
+- `fxmanifest.lua` — version bump.
+
 ## v1.0.6 — 2026-06-26
 
 ## Added
