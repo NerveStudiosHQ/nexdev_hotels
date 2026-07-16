@@ -127,7 +127,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
     const res = await fetchNui<{ ok?: boolean; keys?: KeyEntry[]; message?: string }>('rentManageKeys', { roomId });
     setKeysLoading(false);
     if (res?.ok === false) {
-      setKeyMessage({ text: res.message ?? 'Could not load room keys.', type: 'error' });
+      setKeyMessage({ text: res.message ?? ui.keys_load_failed, type: 'error' });
       return;
     }
     setKeys(res?.keys ?? []);

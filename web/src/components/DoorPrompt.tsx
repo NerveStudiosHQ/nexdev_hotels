@@ -3,6 +3,8 @@
 // and sends them every frame; this component just renders an absolutely-
 // positioned keycap with "E" inside, color-coded by lock state.
 
+import { useLocales } from '../providers/LocaleProvider';
+
 interface Props {
   x: number;        // 0..1 screen x
   y: number;        // 0..1 screen y
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function DoorPrompt({ x, y, locked, scale }: Props) {
+  const { ui } = useLocales();
   const size = Math.round(56 * scale);
   const fontSize = Math.round(28 * scale);
 
@@ -57,7 +60,7 @@ export function DoorPrompt({ x, y, locked, scale }: Props) {
           transition: 'background-color 180ms ease-out, box-shadow 180ms ease-out',
         }}
       >
-        E
+        {ui.key_e}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 import { motion } from 'framer-motion';
+import { useLocales } from '../providers/LocaleProvider';
 
 interface Props {
   title: string;
@@ -16,8 +17,9 @@ interface Props {
 // the NUI when called.
 export function PromptModal({
   title, label, defaultValue = '', placeholder,
-  confirmLabel = 'OK', onCancel, onConfirm,
+  confirmLabel, onCancel, onConfirm,
 }: Props) {
+  const { ui } = useLocales();
   const [value, setValue] = useState(defaultValue);
 
   useEffect(() => {
@@ -65,8 +67,8 @@ export function PromptModal({
             className="nex-input"
           />
           <div className="mt-4 flex gap-2 justify-end">
-            <button onClick={onCancel} className="nex-btn">Cancel</button>
-            <button onClick={submit} disabled={!value.trim()} className="nex-btn-primary">{confirmLabel}</button>
+            <button onClick={onCancel} className="nex-btn">{ui.btn_cancel}</button>
+            <button onClick={submit} disabled={!value.trim()} className="nex-btn-primary">{confirmLabel ?? ui.btn_ok}</button>
           </div>
         </div>
       </motion.div>

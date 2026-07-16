@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Hotel, Room, Vec3, Coords } from '../types';
 import { Modal } from './Modal';
 import { fetchNui } from '../utils/fetchNui';
+import { useLocales, fmt, fmtJsx, type LocaleUi } from '../providers/LocaleProvider';
 import {
   FiNavigation, FiTrash2,
   FiPackage, FiUser, FiLock, FiCoffee, FiKey, FiCrosshair, FiPlus, FiX,
@@ -18,19 +19,19 @@ interface Props {
 
 type CoordField = 'storage' | 'clothing' | 'safe' | 'minibar';
 
-const fmt = (c?: Vec3 | Coords | null) =>
-  c ? `${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}` : '— not set —';
+const fmtCoords = (c?: Vec3 | Coords | null) =>
+  c ? `${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}` : null;
 
 const COORD_FIELDS: Array<{
   field: CoordField;
-  label: string;
+  labelKey: keyof LocaleUi;
   icon: React.ReactNode;
-  desc: string;
+  descKey: keyof LocaleUi;
 }> = [
-  { field: 'storage',  label: 'Storage',  icon: <FiPackage className="w-3.5 h-3.5" />, desc: 'ox_inventory stash zone' },
-  { field: 'clothing', label: 'Clothing', icon: <FiUser    className="w-3.5 h-3.5" />, desc: 'Wardrobe (illenium-appearance)' },
-  { field: 'safe',     label: 'Safe',     icon: <FiLock    className="w-3.5 h-3.5" />, desc: 'Separate stash zone' },
-  { field: 'minibar',  label: 'Minibar',  icon: <FiCoffee  className="w-3.5 h-3.5" />, desc: 'Minibar interaction point' },
+  { field: 'storage',  labelKey: 'pip_storage',  icon: <FiPackage className="w-3.5 h-3.5" />, descKey: 'coordf_storage_desc' },
+  { field: 'clothing', labelKey: 'pip_clothing', icon: <FiUser    className="w-3.5 h-3.5" />, descKey: 'coordf_clothing_desc' },
+  { field: 'safe',     labelKey: 'pip_safe',     icon: <FiLock    className="w-3.5 h-3.5" />, descKey: 'coordf_safe_desc' },
+  { field: 'minibar',  labelKey: 'pip_minibar',  icon: <FiCoffee  className="w-3.5 h-3.5" />, descKey: 'coordf_minibar_desc' },
 ];
 
 type DoorPos = { hash: number | string; x: number; y: number; z: number };
@@ -45,19 +46,23 @@ const normalizeDoors = (raw: any): DoorRef[] => {
   return [raw];
 };
 
-const formatDoor = (d: DoorRef): string => {
-  if (typeof d === 'string') return `Model: ${d}`;
-  if (typeof d === 'number') return `Hash: ${d}`;
-  return `Hash: ${d.hash}  @  ${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)}`;
+const formatDoor = (d: DoorRef, ui: LocaleUi): string => {
+  if (typeof d === 'string') return fmt(ui.door_model, { value: d });
+  if (typeof d === 'number') return fmt(ui.door_hash, { value: d });
+  return fmt(ui.door_hash_at, {
+    hash: String(d.hash),
+    coords: `${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)}`,
+  });
 };
 
-const doorKind = (d: DoorRef): string => {
-  if (typeof d === 'string') return 'Model name (proximity-located)';
-  if (typeof d === 'number') return 'Hash (proximity-located)';
-  return 'Captured prop — exact coords';
+const doorKind = (d: DoorRef, ui: LocaleUi): string => {
+  if (typeof d === 'string') return ui.door_kind_model;
+  if (typeof d === 'number') return ui.door_kind_hash;
+  return ui.door_kind_captured;
 };
 
 export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTeleportTo }: Props) {
+  const { ui } = useLocales();
   const [label, setLabel] = useState(room.label);
   const [price, setPrice] = useState(room.price);
   const [floor, setFloor] = useState(room.floor_number);
@@ -147,59 +152,65 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
 
   return (
     <Modal
-      title={`Edit "${room.label}"`}
-      subtitle={`Hotel ${hotel.name}  ·  Room ID #${room.id}`}
+      title={fmt(ui.edit_room_title, { room: room.label })}
+      subtitle={fmt(ui.edit_room_sub, { hotel: hotel.name, id: room.id })}
       onClose={onClose}
       width={640}
     >
       <div className="grid grid-cols-2 gap-4 mb-6">
         <div>
-          <label className="nex-label">Label</label>
+          <label className="nex-label">{ui.lbl_label}</label>
           <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input" />
         </div>
         <div>
-          <label className="nex-label">Price ($)</label>
+          <label className="nex-label">{ui.lbl_price}</label>
           <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nex-input tabular-nums" />
         </div>
         <div>
-          <label className="nex-label">Floor #</label>
+          <label className="nex-label">{ui.lbl_floor_num}</label>
           <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nex-input tabular-nums" />
         </div>
         <div>
-          <label className="nex-label">Room #</label>
+          <label className="nex-label">{ui.lbl_room_num}</label>
           <input type="number" value={roomNum} onChange={(e) => setRoomNum(+e.target.value)} className="nex-input tabular-nums" />
         </div>
       </div>
 
       <div className="flex items-baseline justify-between mb-2">
-        <h4 className="nex-section-header">World Coordinates</h4>
+        <h4 className="nex-section-header">{ui.sec_world_coords}</h4>
         <span className="text-[10px] text-nex-dim font-mono tabular-nums">
-          {COORD_FIELDS.filter(({ field }) => (room as any)[field]).length} / {COORD_FIELDS.length} set
+          {fmt(ui.coords_set_count, {
+            set: COORD_FIELDS.filter(({ field }) => (room as any)[field]).length,
+            total: COORD_FIELDS.length,
+          })}
           {pendingCount > 0 && (
-            <span className="ml-2 text-nex-bright">· {pendingCount} pending</span>
+            <span className="ml-2 text-nex-bright">{fmt(ui.coords_pending, { count: pendingCount })}</span>
           )}
         </span>
       </div>
       <p className="text-[11px] text-nex-muted mb-3 leading-relaxed">
-        Click <span className="text-nex-bright">Pick</span> to release the cursor and walk to the spot in-game,
-        then press <span className="text-nex-bright">E</span> to capture or <span className="text-nex-bright">BACKSPACE</span> to cancel.
-        Use <FiNavigation className="inline w-3 h-3 mx-0.5 -mt-0.5" /> to teleport to an existing coord for visual checks.
+        {fmtJsx(ui.coords_help, {
+          pick: <span className="text-nex-bright">{ui.btn_pick}</span>,
+          key_e: <span className="text-nex-bright">{ui.key_e}</span>,
+          key_back: <span className="text-nex-bright">{ui.key_backspace}</span>,
+          tp: <FiNavigation className="inline w-3 h-3 mx-0.5 -mt-0.5" />,
+        })}
       </p>
 
       <div className="rounded-nex border border-nex-border bg-nex-card overflow-hidden divide-y divide-nex-border mb-6 shadow-card">
-        {COORD_FIELDS.map(({ field, label: l, icon, desc }) => {
+        {COORD_FIELDS.map(({ field, labelKey, icon, descKey }) => {
           const saved = (room as any)[field] as Coords | Vec3 | undefined;
           const pendingCoord = pending[field];
           return (
             <CoordRow
               key={field}
-              label={l} desc={desc}
+              label={ui[labelKey]} desc={ui[descKey]}
               icon={icon}
               saved={saved}
               pending={pendingCoord}
               picking={pickingField === field}
               disabled={pickingField !== null && pickingField !== field}
-              onPick={() => pickCoord(field, l)}
+              onPick={() => pickCoord(field, ui[labelKey])}
               onClearPending={() => clearPending(field)}
               onTeleport={() => {
                 const target = pendingCoord ?? saved;
@@ -212,17 +223,16 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
 
       {/* ─── Doors ─────────────────────────────────────────── */}
       <div className="flex items-baseline justify-between mb-2">
-        <h4 className="nex-section-header">Doors</h4>
-        <span className="text-[10px] text-nex-dim font-mono tabular-nums">{doors.length} configured</span>
+        <h4 className="nex-section-header">{ui.sec_doors}</h4>
+        <span className="text-[10px] text-nex-dim font-mono tabular-nums">{fmt(ui.doors_configured, { count: doors.length })}</span>
       </div>
       <p className="text-[11px] text-nex-muted mb-3 leading-relaxed">
-        Door props that auto-lock when this room is rented. Add multiple for double-doors.
-        Use the picker to capture by aiming at a door in-game.
+        {ui.doors_help}
       </p>
 
       <div className="rounded-nex border border-nex-border bg-nex-card overflow-hidden divide-y divide-nex-border mb-3 shadow-card">
         {doors.length === 0 && (
-          <div className="px-3.5 py-3 text-[12px] text-nex-dim italic">No doors configured.</div>
+          <div className="px-3.5 py-3 text-[12px] text-nex-dim italic">{ui.doors_none}</div>
         )}
         {doors.map((d, i) => {
           const positioned = isDoorPos(d);
@@ -235,17 +245,17 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
                     ? 'bg-white/15 text-nex-bright border-white/25'
                     : 'bg-white/5 text-nex-subtle border-nex-border',
                 ].join(' ')}
-                title={positioned ? 'Coords-based — handles double-doors reliably' : 'Proximity-located — picks closest match'}
+                title={positioned ? ui.door_title_coords : ui.door_title_prox}
               >
                 <FiKey className="w-3.5 h-3.5" />
               </span>
               <div className="flex-1 min-w-0">
                 <div className="text-[12px] text-nex-bright font-mono tabular-nums truncate">
-                  {formatDoor(d)}
+                  {formatDoor(d, ui)}
                 </div>
-                <div className="text-[10px] text-nex-muted">{doorKind(d)}</div>
+                <div className="text-[10px] text-nex-muted">{doorKind(d, ui)}</div>
               </div>
-              <button onClick={() => removeDoor(i)} className="nex-btn-ghost p-1.5 hover:text-nex-danger" title="Remove">
+              <button onClick={() => removeDoor(i)} className="nex-btn-ghost p-1.5 hover:text-nex-danger" title={ui.keys_remove}>
                 <FiTrash2 className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -258,26 +268,26 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
           value={manualDoor}
           onChange={(e) => setManualDoor(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addManualDoor()}
-          placeholder="Door model name (e.g. v_ilev_hd_door)"
+          placeholder={ui.ph_door_model}
           className="nex-input flex-1 font-mono text-[12px]"
         />
         <button onClick={addManualDoor} disabled={!manualDoor.trim()} className="nex-btn">
-          <FiPlus className="w-3.5 h-3.5" /> Add
+          <FiPlus className="w-3.5 h-3.5" /> {ui.btn_add}
         </button>
         <button onClick={pickDoor} disabled={pickingDoor} className="nex-btn-primary">
           <FiCrosshair className="w-3.5 h-3.5" />
-          {pickingDoor ? 'Aiming…' : 'Pick in-game'}
+          {pickingDoor ? ui.btn_aiming : ui.btn_pick_ingame}
         </button>
       </div>
 
       <div className="flex justify-between gap-2 -mx-5 px-5 pt-4 border-t border-nex-border">
         <button className="nex-btn-danger" onClick={onAskDelete} disabled={busy}>
-          <FiTrash2 className="w-3.5 h-3.5" /> Delete
+          <FiTrash2 className="w-3.5 h-3.5" /> {ui.btn_delete}
         </button>
         <div className="flex gap-2">
-          <button className="nex-btn" onClick={onClose}>Cancel</button>
+          <button className="nex-btn" onClick={onClose}>{ui.btn_cancel}</button>
           <button className="nex-btn-primary" onClick={save} disabled={busy}>
-            Save Changes{pendingCount > 0 && ` (${pendingCount})`}
+            {ui.btn_save_changes}{pendingCount > 0 && ` (${pendingCount})`}
           </button>
         </div>
       </div>
@@ -300,6 +310,7 @@ function CoordRow({
   onClearPending: () => void;
   onTeleport: () => void;
 }) {
+  const { ui } = useLocales();
   const has = !!saved;
   const hasPending = !!pending;
 
@@ -328,24 +339,24 @@ function CoordRow({
         </div>
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className={`font-mono text-[11px] tabular-nums truncate ${has ? 'text-nex-subtle' : 'text-nex-dim italic'}`}>
-            {fmt(saved)}
+            {fmtCoords(saved) ?? ui.coord_not_set}
           </span>
           {hasPending && (
             <>
               <span className="text-[10px] text-nex-muted">→</span>
               <span className="font-mono text-[11px] tabular-nums text-nex-bright">
-                {fmt(pending)}
+                {fmtCoords(pending)}
               </span>
               <span className="text-[10px] text-accent-fg bg-white px-1.5 py-px rounded font-bold">
-                Pending save
+                {ui.coord_pending_badge}
               </span>
               <button
                 type="button"
                 onClick={onClearPending}
                 className="text-[10px] text-nex-muted hover:text-nex-danger inline-flex items-center gap-0.5"
-                title="Discard this pending pick"
+                title={ui.coord_discard_title}
               >
-                <FiX className="w-3 h-3" /> discard
+                <FiX className="w-3 h-3" /> {ui.coord_discard}
               </button>
             </>
           )}
@@ -357,7 +368,7 @@ function CoordRow({
         onClick={onTeleport}
         disabled={!has && !hasPending}
         className="nex-btn-ghost p-1.5 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
-        title={hasPending ? 'Teleport to pending coord' : 'Teleport to saved coord'}
+        title={hasPending ? ui.coord_tp_pending : ui.coord_tp_saved}
       >
         <FiNavigation className="w-3.5 h-3.5" />
       </button>
@@ -372,10 +383,10 @@ function CoordRow({
             ? 'bg-white text-accent-fg border-white animate-pulse'
             : 'bg-white/5 hover:bg-white/15 text-nex-bright border-white/15 disabled:opacity-30 disabled:cursor-not-allowed',
         ].join(' ')}
-        title="Walk to position in-game, press E to capture"
+        title={ui.btn_pick_title}
       >
         <FiCrosshair className="w-3 h-3" />
-        {picking ? 'Walk + press E…' : 'Pick'}
+        {picking ? ui.btn_picking : ui.btn_pick}
       </button>
     </div>
   );

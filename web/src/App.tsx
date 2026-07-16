@@ -15,6 +15,7 @@ import { PromptModal } from './components/PromptModal';
 import { RentScreen } from './components/RentScreen';
 import { DoorPrompt } from './components/DoorPrompt';
 import { Aurora } from './components/Aurora';
+import { useLocales, fmt, fmtJsx } from './providers/LocaleProvider';
 
 // Server-pushed config: feature flags + the theme accent color.
 type ConfigPayload = {
@@ -71,6 +72,7 @@ const MOCK_HOTELS: Hotel[] = [
 ];
 
 export default function App() {
+  const { ui } = useLocales();
   const [open, setOpen] = useState(isEnvBrowser());
   const [hotels, setHotels] = useState<Hotel[]>(isEnvBrowser() ? MOCK_HOTELS : []);
   const [selectedId, setSelectedId] = useState<number | null>(isEnvBrowser() ? 1 : null);
@@ -394,13 +396,13 @@ export default function App() {
                 setEditingRoomId(null);
               }}
               onAskDelete={() => askConfirm(
-                'Delete Room',
-                `Permanently delete "${editingRoom.label}"? This cannot be undone.`,
+                ui.confirm_delete_room_title,
+                fmt(ui.confirm_delete_room_msg, { room: editingRoom.label }),
                 async () => {
                   await fetchNui('deleteRoom', { hotelId: selected.id, roomId: editingRoom.id });
                   setEditingRoomId(null);
                 },
-                { confirmLabel: 'Delete Room', danger: true },
+                { confirmLabel: ui.confirm_delete_room_title, danger: true },
               )}
               onTeleportTo={(coords) => fetchNui('teleport', coords)}
             />
@@ -423,13 +425,16 @@ export default function App() {
 }
 
 function PickerHUD() {
+  const { ui } = useLocales();
   return (
     <div className="fixed inset-0 z-[80] pointer-events-none flex items-end justify-center pb-12 animate-fade-in">
       <div className="px-5 py-3 rounded-nex-lg bg-black/85 border border-white/15 shadow-modal text-[12px] text-nex-bright flex items-center gap-3">
         <span className="inline-flex w-2 h-2 rounded-full bg-white animate-glow-pulse" />
         <span>
-          Aim at the prop and <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">Left&nbsp;Click</span> to capture,{' '}
-          <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">⌫</span> to cancel.
+          {fmtJsx(ui.picker_hud, {
+            click: <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded whitespace-nowrap">{ui.picker_click}</span>,
+            cancel: <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">⌫</span>,
+          })}
         </span>
       </div>
     </div>
@@ -437,17 +442,16 @@ function PickerHUD() {
 }
 
 function EmptyState({ mode }: { mode: PanelMode }) {
+  const { ui } = useLocales();
   return (
     <div className="h-full flex items-center justify-center">
       <div className="text-center max-w-xs">
         <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-accent flex items-center justify-center text-2xl shadow-glow-accent mb-5 animate-glow-pulse">
           🏨
         </div>
-        <h3 className="text-base font-semibold text-nex-bright">Select a hotel</h3>
+        <h3 className="text-base font-semibold text-nex-bright">{ui.mgmt_select_hotel}</h3>
         <p className="text-xs text-nex-muted mt-1.5 leading-relaxed">
-          {mode === 'owner'
-            ? <>Pick one of your hotels from the sidebar<br />to manage its rooms.</>
-            : <>Pick one from the sidebar to manage its rooms,<br />or create a new hotel from scratch.</>}
+          {mode === 'owner' ? ui.mgmt_select_hotel_owner : ui.mgmt_select_hotel_admin}
         </p>
       </div>
     </div>

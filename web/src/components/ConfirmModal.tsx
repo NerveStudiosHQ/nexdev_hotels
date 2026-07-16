@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { FiAlertTriangle, FiX } from 'react-icons/fi';
 import { motion } from 'framer-motion';
+import { useLocales } from '../providers/LocaleProvider';
 
 interface Props {
   title: string;
@@ -14,9 +15,10 @@ interface Props {
 
 export function ConfirmModal({
   title, message,
-  confirmLabel = 'Confirm', cancelLabel = 'Cancel',
+  confirmLabel, cancelLabel,
   danger, onConfirm, onCancel,
 }: Props) {
+  const { ui } = useLocales();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
@@ -80,13 +82,13 @@ export function ConfirmModal({
         </div>
 
         <div className="px-5 pb-5 flex gap-2">
-          <button onClick={onCancel} className="nex-btn flex-1">{cancelLabel}</button>
+          <button onClick={onCancel} className="nex-btn flex-1">{cancelLabel ?? ui.btn_cancel}</button>
           <button
             onClick={onConfirm}
             className={(danger ? 'nex-btn-danger' : 'nex-btn-primary') + ' flex-1'}
             autoFocus
           >
-            {confirmLabel}
+            {confirmLabel ?? ui.btn_confirm}
           </button>
         </div>
       </motion.div>

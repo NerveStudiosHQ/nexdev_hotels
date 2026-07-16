@@ -2,6 +2,7 @@ import type { Hotel, PanelMode } from '../types';
 import { FiPlus, FiX, FiHome, FiChevronRight } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { spring, fadeUp, staggerContainer } from '../utils/motion';
+import { useLocales, fmt } from '../providers/LocaleProvider';
 
 interface Props {
   hotels: Hotel[];
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode }: Props) {
+  const { ui } = useLocales();
   const isOwner = mode === 'owner';
   return (
     <aside className="w-[326px] flex flex-col relative bg-black/25 border-r border-nex-border">
@@ -27,20 +29,20 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
             <FiHome className="w-[18px] h-[18px] text-accent-fg" />
           </motion.div>
           <div>
-            <h1 className="text-[14px] font-bold text-nex-bright tracking-tight leading-none">Hotel Management</h1>
-            <p className="text-[11px] text-nex-muted mt-1.5">{isOwner ? 'Owner Panel' : 'Admin Control'}</p>
+            <h1 className="text-[14px] font-bold text-nex-bright tracking-tight leading-none">{ui.mgmt_title}</h1>
+            <p className="text-[11px] text-nex-muted mt-1.5">{isOwner ? ui.mgmt_subtitle_owner : ui.mgmt_subtitle_admin}</p>
           </div>
         </div>
         <motion.button
           whileHover={{ rotate: 90 }} whileTap={{ scale: 0.9 }} transition={spring}
-          onClick={onClose} className="nex-btn-ghost p-2" title="Close (Esc)"
+          onClick={onClose} className="nex-btn-ghost p-2" title={ui.mgmt_close_title}
         >
           <FiX className="w-4 h-4" />
         </motion.button>
       </header>
 
       <div className="px-5 pb-2.5 flex items-center justify-between">
-        <h2 className="nex-section-header">Properties</h2>
+        <h2 className="nex-section-header">{ui.mgmt_properties}</h2>
         <span className="text-[10px] text-nex-subtle font-semibold tabular-nums bg-white/[0.06] border border-nex-border rounded-full px-2 py-0.5">
           {hotels.length}
         </span>
@@ -55,8 +57,8 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
         {hotels.length === 0 && (
           <div className="text-center py-14 px-6">
             <div className="text-[12px] text-nex-muted leading-relaxed">
-              No properties yet.
-              <div className="text-nex-dim mt-1 text-[11px]">Create one to get started.</div>
+              {ui.mgmt_no_properties}
+              <div className="text-nex-dim mt-1 text-[11px]">{ui.mgmt_no_properties_sub}</div>
             </div>
           </div>
         )}
@@ -101,7 +103,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
                   {h.name}
                 </div>
                 <div className="text-[11px] text-nex-muted mt-0.5 flex items-center gap-2">
-                  <span>{h.rooms.length} room{h.rooms.length === 1 ? '' : 's'}</span>
+                  <span>{fmt(ui.mgmt_rooms_count, { count: h.rooms.length })}</span>
                   {h.interior_type && (<>
                     <span className="w-0.5 h-0.5 rounded-full bg-nex-dim" />
                     <span className="uppercase tracking-[0.06em] font-semibold text-nex-subtle">{h.interior_type}</span>
@@ -126,7 +128,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
             onClick={onCreate} className="nex-btn-primary w-full py-2.5"
           >
             <FiPlus className="w-4 h-4" />
-            Create Hotel
+            {ui.mgmt_create_hotel}
           </motion.button>
         </footer>
       )}
