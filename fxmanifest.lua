@@ -2,9 +2,9 @@ fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
 
-name 'nex_hotels'
-author 'NEX.dev (donk & wreckz)'
-version '1.0.7'
+name 'nexdev_hotels'
+author 'NEX.dev (donk)'
+version '1.0.0'
 description 'Hotel system with in-game admin setup | Multi-Framework'
 
 shared_scripts {

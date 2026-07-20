@@ -1,4 +1,4 @@
-# nex_hotels — Admin UI
+# nexdev_hotels — Admin UI
 
 React + Vite + Tailwind. Source for the `/hoteladmin` panel.
 

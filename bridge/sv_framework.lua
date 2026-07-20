@@ -96,11 +96,11 @@ function BridgeServer.RefundPlayer(source, amount)
     if Config.Framework == 'qbox' then
         local player = exports.qbx_core:GetPlayer(source)
         if not player then return false end
-        return player.Functions.AddMoney(account, amount, 'nex_hotels:refund') == true
+        return player.Functions.AddMoney(account, amount, 'nexdev_hotels:refund') == true
     elseif Config.Framework == 'qbcore' then
         local player = BridgeServer.fw.Functions.GetPlayer(source)
         if not player then return false end
-        return player.Functions.AddMoney(account, amount, 'nex_hotels:refund') == true
+        return player.Functions.AddMoney(account, amount, 'nexdev_hotels:refund') == true
     elseif Config.Framework == 'esx' then
         local xPlayer = BridgeServer.fw.GetPlayerFromId(source)
         if not xPlayer then return false end
@@ -128,7 +128,7 @@ function BridgeServer.ChargePlayer(source, amount)
         local money = player.PlayerData.money or {}
         local function take(acct)
             if (money[acct] or 0) < amount then return false end
-            return player.Functions.RemoveMoney(acct, amount, 'nex_hotels:rent') == true
+            return player.Functions.RemoveMoney(acct, amount, 'nexdev_hotels:rent') == true
         end
         if take(primary) then return true end
         if take(secondary) then return true end
@@ -139,7 +139,7 @@ function BridgeServer.ChargePlayer(source, amount)
         local money = player.PlayerData.money or {}
         local function take(acct)
             if (money[acct] or 0) < amount then return false end
-            return player.Functions.RemoveMoney(acct, amount, 'nex_hotels:rent') == true
+            return player.Functions.RemoveMoney(acct, amount, 'nexdev_hotels:rent') == true
         end
         if take(primary) then return true end
         if take(secondary) then return true end
@@ -330,7 +330,7 @@ end
 ---@return boolean ok, string? channel  -- channel ∈ 'society' | 'bank' | nil
 function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
     if not amount or amount <= 0 then return true, nil end
-    reason = reason or 'nex_hotels:rent'
+    reason = reason or 'nexdev_hotels:rent'
 
     -- ── 1. Job society account ──────────────────────────────
     -- IMPORTANT: pcall returns true whenever the inner function didn't raise a
@@ -347,9 +347,9 @@ function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
             end)
             if ok and result == true then return true, 'society' end
             if not ok then
-                print(('[nex_hotels] qb-banking deposit errored for "%s": %s'):format(jobName, tostring(result)))
+                print(('[nexdev_hotels] qb-banking deposit errored for "%s": %s'):format(jobName, tostring(result)))
             else
-                print(('[nex_hotels] qb-banking refused deposit for "%s" — society account likely not registered.'):format(jobName))
+                print(('[nexdev_hotels] qb-banking refused deposit for "%s" — society account likely not registered.'):format(jobName))
             end
         end
         -- qb-management (legacy qbcore): exports['qb-management']:AddMoney(jobName, amount)
@@ -359,9 +359,9 @@ function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
             end)
             if ok and result then return true, 'society' end
             if not ok then
-                print(('[nex_hotels] qb-management deposit errored for "%s": %s'):format(jobName, tostring(result)))
+                print(('[nexdev_hotels] qb-management deposit errored for "%s": %s'):format(jobName, tostring(result)))
             else
-                print(('[nex_hotels] qb-management refused deposit for "%s" — society account likely not registered.'):format(jobName))
+                print(('[nexdev_hotels] qb-management refused deposit for "%s" — society account likely not registered.'):format(jobName))
             end
         end
         -- esx_addonaccount: society accounts are stored as ('society_<job>', shared=1)
@@ -383,13 +383,13 @@ function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
                 local ok, err = pcall(function() account.addMoney(amount) end)
                 if ok then
                     if Config.Debug then
-                        print(('[nex_hotels] ESX society deposit: %s += $%d'):format(accountName, amount))
+                        print(('[nexdev_hotels] ESX society deposit: %s += $%d'):format(accountName, amount))
                     end
                     return true, 'society'
                 end
-                print(('[nex_hotels] ESX society "%s" addMoney errored: %s'):format(accountName, tostring(err)))
+                print(('[nexdev_hotels] ESX society "%s" addMoney errored: %s'):format(accountName, tostring(err)))
             else
-                print(('[nex_hotels] ESX society "%s" not found in esx_addonaccount. ')
+                print(('[nexdev_hotels] ESX society "%s" not found in esx_addonaccount. ')
                     :format(accountName)
                     .. 'Register it: INSERT INTO addon_account (name, label, shared) VALUES (\''
                     .. accountName .. '\', \'' .. jobName .. '\', 1); '
@@ -405,12 +405,12 @@ function BridgeServer.DepositToOwner(ownerIdentifier, jobName, amount, reason)
         if src then
             if Config.Framework == 'qbox' then
                 local p = exports.qbx_core:GetPlayer(src)
-                if p and p.Functions.AddMoney('bank', amount, reason or 'nex_hotels:rent') then
+                if p and p.Functions.AddMoney('bank', amount, reason or 'nexdev_hotels:rent') then
                     return true, 'bank'
                 end
             elseif Config.Framework == 'qbcore' then
                 local p = BridgeServer.fw.Functions.GetPlayer(src)
-                if p and p.Functions.AddMoney('bank', amount, reason or 'nex_hotels:rent') then
+                if p and p.Functions.AddMoney('bank', amount, reason or 'nexdev_hotels:rent') then
                     return true, 'bank'
                 end
             elseif Config.Framework == 'esx' then

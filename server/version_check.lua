@@ -1,12 +1,12 @@
 -- ===========================================================================
--- NEX Development | Version Check
+-- NEX.dev | Version Check
 -- ===========================================================================
 -- Drop-in, server-side update notifier for NEX scripts.
 -- Compares the local fxmanifest `version` against the manifest hosted in
--- the public `nexdevelopmentx/versions` repo (one JSON file per script).
+-- the public `nex-dev-org/versions` repo (one JSON file per script).
 --
 -- Remote URL resolved at runtime:
---   https://raw.githubusercontent.com/nexdevelopmentx/versions/main/<resource>.json
+--   https://raw.githubusercontent.com/nex-dev-org/versions/main/<resource>.json
 --
 -- Expected JSON shape:
 --   {
@@ -17,10 +17,10 @@
 -- ===========================================================================
 
 local CONFIG = {
-    github_org    = 'nexdevelopmentx',
+    github_org    = 'nex-dev-org',
     versions_repo = 'versions',
     github_branch = 'main',
-    docs_base     = 'https://docs.nexdevelopment.xyz/',
+    docs_base     = 'https://docs.nexdev.site/',
     download_base = 'https://portal.cfx.re/assets/granted-assets?search=',
     box_width     = 80,
 }
@@ -168,7 +168,7 @@ CreateThread(function()
         local function push(s) table.insert(out, s) end
 
         push(bar('╔', '╗'))
-        push(row(centered('^5NEX DEVELOPMENT ^7• ^5UPDATE AVAILABLE^0')))
+        push(row(centered('^5NEX.DEV ^7• ^5UPDATE AVAILABLE^0')))
         push(bar('╠', '╣'))
         for _, r in ipairs(field('Resource:', resource_name, '^5')) do push(row(r)) end
         push(row(field_raw('Current:', cur_colored)))

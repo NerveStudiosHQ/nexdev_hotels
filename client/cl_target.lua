@@ -14,7 +14,7 @@ CreateThread(function()
     local deadline = GetGameTimer() + 10000
     while GetResourceState('ox_target') ~= 'started' and GetGameTimer() < deadline do Wait(500) end
     if GetResourceState('ox_target') ~= 'started' then
-        print("[nex_hotels] Config.Interact = 'target' but ox_target isn't started — falling back to textUI.")
+        print("[nexdev_hotels] Config.Interact = 'target' but ox_target isn't started — falling back to textUI.")
         return
     end
 
@@ -58,12 +58,12 @@ CreateThread(function()
                 worldZoneIds[#worldZoneIds + 1] = addBox(
                     hotel.entrance, vec3(2.0, 2.0, 2.5), {
                         {
-                            name = ('nex_hotel_front_%d'):format(hotel.id),
+                            name = ('nexdev_hotel_front_%d'):format(hotel.id),
                             label = L('target.front_desk', hotel.name),
                             icon = 'fa-solid fa-bell-concierge',
                             distance = 2.0,
                             onSelect = function()
-                                TriggerEvent('nex_hotels:internal:openRent', capturedHotel.id)
+                                TriggerEvent('nexdev_hotels:internal:openRent', capturedHotel.id)
                             end,
                         },
                     })
@@ -77,12 +77,12 @@ CreateThread(function()
                     worldZoneIds[#worldZoneIds + 1] = addBox(
                         stop.coords, vec3(2.0, 2.0, 3.0), {
                             {
-                                name = ('nex_hotel_elev_%d_%d_%d'):format(hotel.id, elev.id, stop.id),
+                                name = ('nexdev_hotel_elev_%d_%d_%d'):format(hotel.id, elev.id, stop.id),
                                 label = ('%s — %s'):format(elev.name, stop.label),
                                 icon = 'fa-solid fa-elevator',
                                 distance = 2.0,
                                 onSelect = function()
-                                    TriggerEvent('nex_hotels:internal:openElevator',
+                                    TriggerEvent('nexdev_hotels:internal:openElevator',
                                         capturedHotel.id, capturedElev.id, capturedStop.id)
                                 end,
                             },
@@ -158,7 +158,7 @@ CreateThread(function()
     local function buildInteriorFor(hotelId, roomId)
         clearInteriorFor(hotelId, roomId)
 
-        local hotels = _G.__nex_hotels_snapshot or {}
+        local hotels = _G.__nexdev_hotels_snapshot or {}
         local hotel; for _, h in ipairs(hotels) do if h.id == hotelId then hotel = h; break end end
         if not hotel then return end
         local room; for _, r in ipairs(hotel.rooms) do if r.id == roomId then room = r; break end end
@@ -183,24 +183,24 @@ CreateThread(function()
         end
 
         add(room.storage,  vec3(1.4, 1.4, 2.0),
-            ('nex_hotel_storage_%d_%d'):format(hotel.id, room.id),
+            ('nexdev_hotel_storage_%d_%d'):format(hotel.id, room.id),
             L('target.open_storage'), 'fa-solid fa-box',
-            function() TriggerEvent('nex_hotels:internal:openStash', hotel.id, room.id, 'storage') end)
+            function() TriggerEvent('nexdev_hotels:internal:openStash', hotel.id, room.id, 'storage') end)
 
         add(room.safe,     vec3(1.2, 1.2, 1.8),
-            ('nex_hotel_safe_%d_%d'):format(hotel.id, room.id),
+            ('nexdev_hotel_safe_%d_%d'):format(hotel.id, room.id),
             L('target.open_safe'), 'fa-solid fa-lock',
-            function() TriggerEvent('nex_hotels:internal:openStash', hotel.id, room.id, 'safe') end)
+            function() TriggerEvent('nexdev_hotels:internal:openStash', hotel.id, room.id, 'safe') end)
 
         add(room.clothing, vec3(1.4, 1.4, 2.2),
-            ('nex_hotel_cloth_%d_%d'):format(hotel.id, room.id),
+            ('nexdev_hotel_cloth_%d_%d'):format(hotel.id, room.id),
             L('target.wardrobe'), 'fa-solid fa-shirt',
-            function() TriggerEvent('nex_hotels:internal:openClothing', hotel.id, room.id) end)
+            function() TriggerEvent('nexdev_hotels:internal:openClothing', hotel.id, room.id) end)
 
         add(room.minibar,  vec3(1.4, 1.4, 1.8),
-            ('nex_hotel_mini_%d_%d'):format(hotel.id, room.id),
+            ('nexdev_hotel_mini_%d_%d'):format(hotel.id, room.id),
             L('target.minibar'), 'fa-solid fa-mug-hot',
-            function() TriggerEvent('nex_hotels:internal:openMinibar', hotel.id, room.id) end)
+            function() TriggerEvent('nexdev_hotels:internal:openMinibar', hotel.id, room.id) end)
 
         interiorZoneIdsByHotel[hotelId] = interiorZoneIdsByHotel[hotelId] or {}
         interiorZoneIdsByHotel[hotelId][roomId] = list
@@ -230,21 +230,21 @@ CreateThread(function()
     end
 
     -- ─── wire to game events ────────────────────────────────
-    AddEventHandler('nex_hotels:client:sync', function(data)
-        rebuildWorldZones(data or _G.__nex_hotels_snapshot or {})
+    AddEventHandler('nexdev_hotels:client:sync', function(data)
+        rebuildWorldZones(data or _G.__nexdev_hotels_snapshot or {})
         refreshAllMyRoomZones()
         refreshAllInterior()  -- room.storage/safe/clothing/minibar coords might have changed
     end)
 
-    RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, _)
+    RegisterNetEvent('nexdev_hotels:client:setRental', function(hotelId, roomId, _)
         addMyRoomZoneFor(hotelId, roomId)
         buildInteriorFor(hotelId, roomId)
     end)
-    RegisterNetEvent('nex_hotels:client:setKey', function(hotelId, roomId, _)
+    RegisterNetEvent('nexdev_hotels:client:setKey', function(hotelId, roomId, _)
         addMyRoomZoneFor(hotelId, roomId)
         buildInteriorFor(hotelId, roomId)
     end)
-    RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, roomId, _)
+    RegisterNetEvent('nexdev_hotels:client:clearRental', function(hotelId, roomId, _)
         if roomId ~= nil then
             clearInteriorFor(hotelId, roomId)
         else
@@ -252,14 +252,14 @@ CreateThread(function()
             clearInteriorFor(hotelId)
         end
     end)
-    RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, roomId)
+    RegisterNetEvent('nexdev_hotels:client:clearKey', function(hotelId, roomId)
         clearInteriorFor(hotelId, roomId)
     end)
-    RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
+    RegisterNetEvent('nexdev_hotels:client:clearAllRentals', function()
         clearAllMyRoomZones()
         clearAllInterior()
     end)
-    RegisterNetEvent('nex_hotels:client:clearAllKeys', function()
+    RegisterNetEvent('nexdev_hotels:client:clearAllKeys', function()
         clearAllMyRoomZones()
         clearAllInterior()
     end)
@@ -272,7 +272,7 @@ CreateThread(function()
     end)
 
     -- Initial build using whatever snapshot already arrived
-    rebuildWorldZones(_G.__nex_hotels_snapshot or {})
+    rebuildWorldZones(_G.__nexdev_hotels_snapshot or {})
     refreshAllMyRoomZones()
     refreshAllInterior()
 end)

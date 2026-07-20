@@ -4,6 +4,9 @@ import './index.css';
 import App from './App';
 import { LocaleProvider } from './providers/LocaleProvider';
 import { isEnvBrowser } from './utils/misc';
+import { initUiScale } from './utils/scale';
+
+initUiScale();
 
 if (isEnvBrowser()) {
   // Stand-in backdrop so the panel is readable while developing in the browser.

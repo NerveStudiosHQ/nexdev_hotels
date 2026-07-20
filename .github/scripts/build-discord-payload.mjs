@@ -14,7 +14,7 @@ const headerSafe = (s) => String(s ?? '').replace(/[^\x00-\xFF]/g, '').trim();
 
 const TOKEN        = headerSafe(req('DISCORD_BOT_TOKEN'));
 const CHANNEL_ID   = req('DISCORD_CHANNEL_ID').trim();
-const BRAND_NAME   = headerSafe(env.BRAND_NAME) || 'NEX Development';
+const BRAND_NAME   = headerSafe(env.BRAND_NAME) || 'NEX.dev';
 const COLOR_HEX    = (env.EMBED_COLOR?.trim() || '#FF3B3B').replace(/^#/, '');
 const REPO_OWNER   = req('REPO_OWNER');
 const REPO_NAME    = req('REPO_NAME');

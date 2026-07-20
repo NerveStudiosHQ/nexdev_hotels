@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FiX } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { useLocales } from '../providers/LocaleProvider';
+import { useEscapeClose } from '../utils/escape';
+import { useModalLayer } from '../utils/layers';
 
 interface Props {
   title: string;
@@ -21,14 +23,8 @@ export function PromptModal({
 }: Props) {
   const { ui } = useLocales();
   const [value, setValue] = useState(defaultValue);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onCancel]);
+  useEscapeClose(true, onCancel);
+  const { isTop } = useModalLayer(true);
 
   const submit = () => {
     const v = value.trim();
@@ -37,7 +33,13 @@ export function PromptModal({
   };
 
   return (
-    <div className="absolute inset-0 z-[60] flex items-center justify-center">
+    <motion.div
+      className="absolute inset-0 z-[60] flex items-center justify-center"
+      initial={false}
+      animate={{ opacity: isTop ? 1 : 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      style={{ pointerEvents: isTop ? 'auto' : 'none' }}
+    >
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
         className="absolute inset-0 bg-black/75"
@@ -48,16 +50,14 @@ export function PromptModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.14, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
-        className="relative w-[420px] bg-gradient-panel rounded-nex-lg shadow-modal overflow-hidden"
+        className="relative w-[420px] nex-glass rounded-nex-lg overflow-hidden"
       >
-        <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
-
-        <header className="px-5 py-3 border-b border-nex-border flex items-center justify-between">
-          <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight">{title}</h3>
+        <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
+          <h3 className="text-[15px] font-semibold text-white tracking-tight">{title}</h3>
           <button onClick={onCancel} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
 
-        <div className="p-5">
+        <div className="px-5 py-4">
           {label && <label className="nex-label">{label}</label>}
           <input
             autoFocus value={value}
@@ -66,12 +66,13 @@ export function PromptModal({
             placeholder={placeholder}
             className="nex-input"
           />
-          <div className="mt-4 flex gap-2 justify-end">
-            <button onClick={onCancel} className="nex-btn">{ui.btn_cancel}</button>
-            <button onClick={submit} disabled={!value.trim()} className="nex-btn-primary">{confirmLabel ?? ui.btn_ok}</button>
-          </div>
+        </div>
+
+        <div className="px-5 py-3.5 border-t border-nex-border bg-nex-bg flex gap-2 justify-end">
+          <button onClick={onCancel} className="nex-btn">{ui.btn_cancel}</button>
+          <button onClick={submit} disabled={!value.trim()} className="nex-btn-primary">{confirmLabel ?? ui.btn_ok}</button>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }

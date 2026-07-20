@@ -297,7 +297,7 @@ local function tryPedFor(hotel)
     if type(model) == 'string' then model = joaat(model) end
     if not IsModelInCdimage(model) then
         if Config.Debug then
-            print(('[nex_hotels] Invalid ped model 0x%X for "%s"'):format(model, hotel.name))
+            print(('[nexdev_hotels] Invalid ped model 0x%X for "%s"'):format(model, hotel.name))
         end
         return true  -- can't ever load this one; stop retrying
     end
@@ -359,9 +359,9 @@ end
 
 -- ─── server ↔ client sync ───────────────────────────────────
 
-RegisterNetEvent('nex_hotels:client:sync', function(data)
+RegisterNetEvent('nexdev_hotels:client:sync', function(data)
     hotels = data or {}
-    _G.__nex_hotels_snapshot = hotels
+    _G.__nexdev_hotels_snapshot = hotels
     rebuildBlips()
     reconcilePeds()
     refreshAllRentalBlips()
@@ -378,11 +378,11 @@ RegisterNetEvent('nex_hotels:client:sync', function(data)
     end
 end)
 
-RegisterNetEvent('nex_hotels:client:notify', function(msg, type)
+RegisterNetEvent('nexdev_hotels:client:notify', function(msg, type)
     lib.notify({ description = msg, type = type or 'inform', duration = 4000 })
 end)
 
-RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, expiresAt)
+RegisterNetEvent('nexdev_hotels:client:setRental', function(hotelId, roomId, expiresAt)
     myRentals[hotelId] = myRentals[hotelId] or {}
     myRentals[hotelId][roomId] = { roomId = roomId, expiresAt = expiresAt }
     doorInteracted[hotelId] = doorInteracted[hotelId] or {}
@@ -398,12 +398,12 @@ RegisterNetEvent('nex_hotels:client:setRental', function(hotelId, roomId, expire
     end
 end)
 
-RegisterNetEvent('nex_hotels:client:setKey', function(hotelId, roomId, expiresAt)
+RegisterNetEvent('nexdev_hotels:client:setKey', function(hotelId, roomId, expiresAt)
     myKeys[hotelId] = myKeys[hotelId] or {}
     myKeys[hotelId][roomId] = { roomId = roomId, expiresAt = expiresAt }
 end)
 
-RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, roomId, exitCoords)
+RegisterNetEvent('nexdev_hotels:client:clearKey', function(hotelId, roomId, exitCoords)
     if myKeys[hotelId] then
         myKeys[hotelId][roomId] = nil
         if next(myKeys[hotelId]) == nil then myKeys[hotelId] = nil end
@@ -414,17 +414,17 @@ RegisterNetEvent('nex_hotels:client:clearKey', function(hotelId, roomId, exitCoo
     if insideRoom and insideRoom.hotelId == hotelId and insideRoom.roomId == roomId and not owns then
         insideRoom = nil
         enteredAt = 0
-        TriggerEvent('nex_hotels:client:exitRoomZones')
+        TriggerEvent('nexdev_hotels:client:exitRoomZones')
         if exitCoords then teleport(exitCoords) end
         unloadRoomIpls()
     end
 end)
 
-RegisterNetEvent('nex_hotels:client:clearAllKeys', function()
+RegisterNetEvent('nexdev_hotels:client:clearAllKeys', function()
     myKeys = {}
 end)
 
-RegisterNetEvent('nex_hotels:client:occupancy', function(data)
+RegisterNetEvent('nexdev_hotels:client:occupancy', function(data)
     occupancy = data or {}
     if rentOpen and rentHotelId then
         SendNUIMessage({
@@ -434,14 +434,14 @@ RegisterNetEvent('nex_hotels:client:occupancy', function(data)
     end
 end)
 
-RegisterNetEvent('nex_hotels:client:doorLocks', function(data)
+RegisterNetEvent('nexdev_hotels:client:doorLocks', function(data)
     doorLocks = data or {}
-    _G.__nex_hotels_doorLocks = doorLocks
+    _G.__nexdev_hotels_doorLocks = doorLocks
     -- Force the door system thread to reapply states immediately
-    TriggerEvent('nex_hotels:client:doorLocksChanged')
+    TriggerEvent('nexdev_hotels:client:doorLocksChanged')
 end)
 
-RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, roomId, exitCoords)
+RegisterNetEvent('nexdev_hotels:client:clearRental', function(hotelId, roomId, exitCoords)
     -- roomId given → drop that one room; roomId nil → drop every room at the hotel
     -- (used when a whole hotel is deleted).
     if roomId ~= nil then
@@ -466,7 +466,7 @@ RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, roomId, exit
     if insideRoom and insideRoom.hotelId == hotelId and (roomId == nil or insideRoom.roomId == roomId) then
         insideRoom = nil
         enteredAt = 0
-        TriggerEvent('nex_hotels:client:exitRoomZones')
+        TriggerEvent('nexdev_hotels:client:exitRoomZones')
         if exitCoords then teleport(exitCoords) end
         unloadRoomIpls()
     end
@@ -478,35 +478,35 @@ RegisterNetEvent('nex_hotels:client:clearRental', function(hotelId, roomId, exit
 end)
 
 -- Sweep all rentals (character switch / detach).
-RegisterNetEvent('nex_hotels:client:clearAllRentals', function()
+RegisterNetEvent('nexdev_hotels:client:clearAllRentals', function()
     myRentals = {}
     myKeys = {}
     doorInteracted = {}
     insideRoom = nil
     enteredAt = 0
     clearAllRentalBlips()
-    TriggerEvent('nex_hotels:client:exitRoomZones')
+    TriggerEvent('nexdev_hotels:client:exitRoomZones')
     unloadRoomIpls()
 end)
 
 -- "Leave Room" — go from the interior to the hallway right outside the door.
 -- Rental is kept, blip stays, IPLs stay loaded (the hallway is in the same IPL set).
-RegisterNetEvent('nex_hotels:client:exitToHallway', function(hotelId, coords)
+RegisterNetEvent('nexdev_hotels:client:exitToHallway', function(hotelId, coords)
     if insideRoom and insideRoom.hotelId == hotelId then
         insideRoom = nil
         enteredAt = 0
-        TriggerEvent('nex_hotels:client:exitRoomZones')
+        TriggerEvent('nexdev_hotels:client:exitRoomZones')
     end
     if coords then teleport(coords) end
 end)
 
 AddEventHandler('onResourceStart', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    TriggerServerEvent('nex_hotels:server:requestSync')
+    TriggerServerEvent('nexdev_hotels:server:requestSync')
 end)
 
 AddEventHandler('playerSpawned', function()
-    TriggerServerEvent('nex_hotels:server:requestSync')
+    TriggerServerEvent('nexdev_hotels:server:requestSync')
 end)
 
 -- Aggressive resync watchdog. On a freshly booted server, the first sync request
@@ -519,12 +519,12 @@ CreateThread(function()
     local attempts = 0
     while #hotels == 0 and attempts < 20 do
         attempts = attempts + 1
-        print(('[nex_hotels] No hotel data yet — re-requesting sync (attempt %d)…'):format(attempts))
-        TriggerServerEvent('nex_hotels:server:requestSync')
+        print(('[nexdev_hotels] No hotel data yet — re-requesting sync (attempt %d)…'):format(attempts))
+        TriggerServerEvent('nexdev_hotels:server:requestSync')
         Wait(3000)
     end
     if #hotels > 0 then
-        print(('[nex_hotels] Sync settled: %d hotel(s) loaded.'):format(#hotels))
+        print(('[nexdev_hotels] Sync settled: %d hotel(s) loaded.'):format(#hotels))
     end
 end)
 
@@ -581,7 +581,7 @@ RegisterNUICallback('rentRoom', function(data, cb)
     -- Rent another room. Leave the screen open so the player can rent more
     -- (up to Config.RentLimits) or manage what they have.
     if data and data.hotelId and data.roomId then
-        TriggerServerEvent('nex_hotels:server:rent', data.hotelId, data.roomId, data.days or 1)
+        TriggerServerEvent('nexdev_hotels:server:rent', data.hotelId, data.roomId, data.days or 1)
     end
     cb({ ok = true })
 end)
@@ -589,7 +589,7 @@ end)
 RegisterNUICallback('rentExtend', function(data, cb)
     -- Pay for `days` more days on a specific room at the open hotel.
     if data and data.roomId and data.days and rentHotelId then
-        TriggerServerEvent('nex_hotels:server:extend', rentHotelId, data.roomId, data.days)
+        TriggerServerEvent('nexdev_hotels:server:extend', rentHotelId, data.roomId, data.days)
     end
     cb({ ok = true })
 end)
@@ -597,7 +597,7 @@ end)
 RegisterNUICallback('rentCheckout', function(data, cb)
     -- Check out of ONE room at the open hotel; other rooms are kept.
     if rentHotelId and data and data.roomId then
-        TriggerServerEvent('nex_hotels:server:checkout', rentHotelId, data.roomId)
+        TriggerServerEvent('nexdev_hotels:server:checkout', rentHotelId, data.roomId)
     end
     cb({ ok = true })
 end)
@@ -608,7 +608,7 @@ RegisterNUICallback('rentManageKeys', function(data, cb)
         cb({ ok = false, message = L('notify.only_renter_manage_keys') })
         return
     end
-    local keys = lib.callback.await('nex_hotels:server:listKeys', false, rentHotelId, roomId)
+    local keys = lib.callback.await('nexdev_hotels:server:listKeys', false, rentHotelId, roomId)
     cb({ ok = keys ~= false, keys = keys or {}, message = keys == false and 'Could not load room keys.' or nil })
 end)
 
@@ -619,7 +619,7 @@ RegisterNUICallback('rentGiveKey', function(data, cb)
         return
     end
     local playerId = data and tonumber(data.playerId)
-    local result = lib.callback.await('nex_hotels:server:giveKeyById', false, rentHotelId, roomId, playerId)
+    local result = lib.callback.await('nexdev_hotels:server:giveKeyById', false, rentHotelId, roomId, playerId)
     cb(result or { ok = false, message = L('notify.give_key_failed') })
 end)
 
@@ -629,7 +629,7 @@ RegisterNUICallback('rentRemoveKey', function(data, cb)
         cb({ ok = false, message = L('notify.no_room_selected') })
         return
     end
-    local result = lib.callback.await('nex_hotels:server:removeKeyByIdentifier', false, rentHotelId, roomId, data and data.identifier)
+    local result = lib.callback.await('nexdev_hotels:server:removeKeyByIdentifier', false, rentHotelId, roomId, data and data.identifier)
     cb(result or { ok = false, message = L('notify.remove_key_failed') })
 end)
 
@@ -637,14 +637,14 @@ RegisterNUICallback('rentBuyHotel', function(_, cb)
     -- Player clicked the "Buy Hotel" CTA on the rent screen. Server validates
     -- ownership state, retail_price, job lock, and funds.
     if rentHotelId then
-        TriggerServerEvent('nex_hotels:server:owner:purchase', rentHotelId)
+        TriggerServerEvent('nexdev_hotels:server:owner:purchase', rentHotelId)
     end
     cb({ ok = true })
 end)
 
 RegisterNUICallback('rentRecovery', function(_, cb)
     -- Open the player's recovery locker (items recovered from past rentals).
-    local sid = lib.callback.await('nex_hotels:server:openRecovery', false)
+    local sid = lib.callback.await('nexdev_hotels:server:openRecovery', false)
     if sid and GetResourceState('ox_inventory') == 'started' then
         closeRentMenu()
         Wait(50)
@@ -679,17 +679,17 @@ local function openFloorMenu(hotel, elevator, currentStopId)
         options[#options + 1] = { title = L('prompt.no_other_floors'), disabled = true }
     end
     lib.registerContext({
-        id = 'nex_hotels_elevator',
+        id = 'nexdev_hotels_elevator',
         title = ('%s — %s'):format(hotel.name, elevator.name),
         options = options,
     })
-    lib.showContext('nex_hotels_elevator')
+    lib.showContext('nexdev_hotels_elevator')
 end
 
 -- ─── interior interactions menu (storage/clothing/safe/minibar) ─
 
 local function openMinibar(hotel, room)
-    local shopId = lib.callback.await('nex_hotels:server:openMinibar', false, hotel.id, room.id)
+    local shopId = lib.callback.await('nexdev_hotels:server:openMinibar', false, hotel.id, room.id)
     if not shopId then
         lib.notify({ description = L('notify.cant_use'), type = 'error' })
         return
@@ -711,7 +711,7 @@ local function openClothing(hotel, room)
 end
 
 local function openStash(hotel, room, kind)
-    local stash = lib.callback.await('nex_hotels:server:openStash', false, hotel.id, room.id, kind)
+    local stash = lib.callback.await('nexdev_hotels:server:openStash', false, hotel.id, room.id, kind)
     if not stash then
         lib.notify({ description = L('notify.cant_open'), type = 'error' })
         return
@@ -887,7 +887,7 @@ CreateThread(function()
                 end
 
                 if pressed and closestD2 < INTERACT_RANGE_SQ then
-                    TriggerServerEvent('nex_hotels:server:toggleDoorLock', closestHotelId, closestRoomId)
+                    TriggerServerEvent('nexdev_hotels:server:toggleDoorLock', closestHotelId, closestRoomId)
                     -- Player has found their door — drop the wayfinding indicators for
                     -- THIS room: the GPS blip + route AND the floating cone above the door.
                     doorInteracted[closestHotelId] = doorInteracted[closestHotelId] or {}
@@ -993,7 +993,7 @@ RegisterCommand('togglehotellock', function()
         lib.notify({ description = L('notify.get_closer_door'), type = 'error' })
         return
     end
-    TriggerServerEvent('nex_hotels:server:toggleDoorLock', targetHotelId, targetRoomId)
+    TriggerServerEvent('nexdev_hotels:server:toggleDoorLock', targetHotelId, targetRoomId)
 end, false)
 RegisterKeyMapping('togglehotellock', 'Toggle hotel room door lock', 'keyboard', '')
 
@@ -1001,32 +1001,32 @@ RegisterKeyMapping('togglehotellock', 'Toggle hotel room door lock', 'keyboard',
 -- File-local functions can't be reached from another file, so re-expose them
 -- through internal client events. cl_target dispatches; cl_main handles.
 
-AddEventHandler('nex_hotels:internal:openRent', function(hotelId)
+AddEventHandler('nexdev_hotels:internal:openRent', function(hotelId)
     local h = findHotel(hotelId); if h then openRentMenu(h) end
 end)
 
-AddEventHandler('nex_hotels:internal:leaveRoom', function()
+AddEventHandler('nexdev_hotels:internal:leaveRoom', function()
     if not insideRoom then return end
     if (GetGameTimer() - enteredAt) <= LEAVE_COOLDOWN_MS then return end
-    TriggerServerEvent('nex_hotels:server:leaveRoom', insideRoom.hotelId, insideRoom.roomId)
+    TriggerServerEvent('nexdev_hotels:server:leaveRoom', insideRoom.hotelId, insideRoom.roomId)
 end)
 
-AddEventHandler('nex_hotels:internal:openStash', function(hotelId, roomId, kind)
+AddEventHandler('nexdev_hotels:internal:openStash', function(hotelId, roomId, kind)
     local h = findHotel(hotelId); local r = findRoom(h, roomId)
     if h and r then openStash(h, r, kind) end
 end)
 
-AddEventHandler('nex_hotels:internal:openClothing', function(hotelId, roomId)
+AddEventHandler('nexdev_hotels:internal:openClothing', function(hotelId, roomId)
     local h = findHotel(hotelId); local r = findRoom(h, roomId)
     if h and r then openClothing(h, r) end
 end)
 
-AddEventHandler('nex_hotels:internal:openMinibar', function(hotelId, roomId)
+AddEventHandler('nexdev_hotels:internal:openMinibar', function(hotelId, roomId)
     local h = findHotel(hotelId); local r = findRoom(h, roomId)
     if h and r then openMinibar(h, r) end
 end)
 
-AddEventHandler('nex_hotels:internal:openElevator', function(hotelId, elevId, currentStopId)
+AddEventHandler('nexdev_hotels:internal:openElevator', function(hotelId, elevId, currentStopId)
     local h = findHotel(hotelId); if not h or not h.elevators then return end
     local e; for _, x in ipairs(h.elevators) do if x.id == elevId then e = x; break end end
     if e then openFloorMenu(h, e, currentStopId) end

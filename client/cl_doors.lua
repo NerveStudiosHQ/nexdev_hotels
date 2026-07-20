@@ -44,7 +44,7 @@ local function registerDoorAt(doorKey, hash, x, y, z)
 end
 
 local function applyServerLockState(doorKey, hotelId, roomId)
-    local locks = _G.__nex_hotels_doorLocks or {}
+    local locks = _G.__nexdev_hotels_doorLocks or {}
     local roomLocks = locks[hotelId] or {}
     local locked = roomLocks[roomId]
     if locked == nil then locked = true end  -- absent = locked-by-default
@@ -64,7 +64,7 @@ local function ensureDoor(hotelId, roomId, doorRef, entry)
         if type(hash) ~= 'number' then return end
         x, y, z = doorRef.x, doorRef.y, doorRef.z
         -- Coord-based key so two doors of the same model get distinct entries
-        doorKey = joaat(('nex_hotel_door_%d_%d_%d_%d_%d'):format(
+        doorKey = joaat(('nexdev_hotel_door_%d_%d_%d_%d_%d'):format(
             hotelId, roomId,
             math.floor(x * 100), math.floor(y * 100), math.floor(z * 100)
         ))
@@ -80,7 +80,7 @@ local function ensureDoor(hotelId, roomId, doorRef, entry)
         if doorObj == 0 then return end  -- not in scope yet
         local coords = GetEntityCoords(doorObj)
         x, y, z = coords.x, coords.y, coords.z
-        doorKey = joaat(('nex_hotel_door_%d_%d_%s'):format(hotelId, roomId, tostring(doorRef)))
+        doorKey = joaat(('nexdev_hotel_door_%d_%d_%s'):format(hotelId, roomId, tostring(doorRef)))
     else
         -- Anything else (empty table, malformed object, nested arrays, etc.) → skip
         return
@@ -93,7 +93,7 @@ end
 
 CreateThread(function()
     while true do
-        local hotels = _G.__nex_hotels_snapshot or {}
+        local hotels = _G.__nexdev_hotels_snapshot or {}
         local pcoords = GetEntityCoords(PlayerPedId())
 
         for _, hotel in ipairs(hotels) do
@@ -115,8 +115,8 @@ CreateThread(function()
 end)
 
 -- Server pushed a lock-state change → re-apply to every door we already know about.
-AddEventHandler('nex_hotels:client:doorLocksChanged', function()
-    local hotels = _G.__nex_hotels_snapshot or {}
+AddEventHandler('nexdev_hotels:client:doorLocksChanged', function()
+    local hotels = _G.__nexdev_hotels_snapshot or {}
     for _, hotel in ipairs(hotels) do
         for _, room in ipairs(hotel.rooms) do
             if room.entry and room.door_object then
@@ -124,12 +124,12 @@ AddEventHandler('nex_hotels:client:doorLocksChanged', function()
                     -- Compute the same doorKey used at register time
                     local doorKey
                     if type(ref) == 'table' and ref.x and ref.y and ref.z then
-                        doorKey = joaat(('nex_hotel_door_%d_%d_%d_%d_%d'):format(
+                        doorKey = joaat(('nexdev_hotel_door_%d_%d_%d_%d_%d'):format(
                             hotel.id, room.id,
                             math.floor(ref.x * 100), math.floor(ref.y * 100), math.floor(ref.z * 100)
                         ))
                     elseif type(ref) == 'string' or type(ref) == 'number' then
-                        doorKey = joaat(('nex_hotel_door_%d_%d_%s'):format(hotel.id, room.id, tostring(ref)))
+                        doorKey = joaat(('nexdev_hotel_door_%d_%d_%s'):format(hotel.id, room.id, tostring(ref)))
                     end
                     if doorKey and addedDoors[doorKey] then
                         applyServerLockState(doorKey, hotel.id, room.id)

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from './Modal';
+import { Row, Toggle } from './ui';
 import { FiMapPin } from 'react-icons/fi';
 import { useLocales } from '../providers/LocaleProvider';
 
@@ -34,41 +35,41 @@ export function CreateHotelModal({ onClose, onCreate }: Props) {
       subtitle={ui.create_hotel_sub}
       onClose={onClose}
     >
-      <div className="rounded-nex bg-nex-accent-dim border border-nex-accent/25 p-3 mb-5 flex items-start gap-2.5">
-        <FiMapPin className="w-3.5 h-3.5 text-nex-accent-soft mt-0.5 flex-shrink-0" />
-        <p className="text-[11px] text-nex-subtle leading-relaxed">
+      <div className="rounded-nex bg-nex-card border border-nex-border-light p-3.5 mb-5 flex items-start gap-2.5">
+        <FiMapPin className="w-4 h-4 text-white mt-0.5 flex-shrink-0" />
+        <p className="text-[12px] text-nex-subtle leading-relaxed">
           {ui.create_hotel_info}
         </p>
       </div>
 
-      <label className="nex-label">{ui.lbl_hotel_name}</label>
-      <input
-        autoFocus value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && submit()}
-        placeholder={ui.ph_hotel_name}
-        className="nex-input mb-5"
-      />
-
-      <label className="flex items-center gap-2.5 mb-3 cursor-pointer">
-        <input type="checkbox" checked={withBlip} onChange={(e) => setWithBlip(e.target.checked)} />
-        <span className="text-[12px] text-nex-text">{ui.create_hotel_blip}</span>
-      </label>
-
-      {withBlip && (
-        <div className="grid grid-cols-2 gap-3 mb-5 pl-6 animate-fade-in">
-          <div>
-            <label className="nex-label">{ui.lbl_sprite}</label>
-            <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input" />
-          </div>
-          <div>
-            <label className="nex-label">{ui.lbl_color}</label>
-            <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input" />
-          </div>
+      <div className="rounded-nex border border-nex-border-light bg-nex-card mb-5">
+        <div className="divide-y divide-nex-border">
+          <Row label={ui.lbl_hotel_name}>
+            <input
+              autoFocus value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && submit()}
+              placeholder={ui.ph_hotel_name}
+              className="nex-input w-[240px]"
+            />
+          </Row>
+          <Row label={ui.create_hotel_blip}>
+            <Toggle value={withBlip} onChange={setWithBlip} />
+          </Row>
+          {withBlip && (
+            <>
+              <Row label={ui.lbl_sprite}>
+                <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+              </Row>
+              <Row label={ui.lbl_color}>
+                <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+              </Row>
+            </>
+          )}
         </div>
-      )}
+      </div>
 
-      <div className="flex justify-end gap-2 pt-1 border-t border-nex-border -mx-5 px-5 pt-4 mt-1">
+      <div className="flex justify-end gap-2 -mx-5 -mb-5 px-5 py-3.5 border-t border-nex-border bg-nex-bg">
         <button className="nex-btn" onClick={onClose}>{ui.btn_cancel}</button>
         <button className="nex-btn-primary" disabled={!name.trim() || busy} onClick={submit}>
           {ui.mgmt_create_hotel}

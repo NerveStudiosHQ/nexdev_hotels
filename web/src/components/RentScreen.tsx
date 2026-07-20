@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import type { Hotel, Room } from '../types';
 import { fetchNui } from '../utils/fetchNui';
-import { Aurora } from './Aurora';
 import { useTilt, staggerContainer, fadeUp, spring, useCountUp } from '../utils/motion';
 import { useLocales, fmt } from '../providers/LocaleProvider';
+import { useEscapeClose } from '../utils/escape';
+import { useModalLayer, useModalDepth } from '../utils/layers';
 import {
   FiX, FiHome, FiLock, FiCheck, FiPackage, FiUser, FiCoffee,
   FiChevronLeft, FiChevronRight, FiLogOut, FiPlus, FiMinus, FiClock, FiArchive, FiKey, FiShoppingCart,
@@ -70,15 +72,16 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
   const [keysLoading, setKeysLoading] = useState(false);
   const [keyMessage, setKeyMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
+  // Esc unwinds one layer at a time via the global stack — sub-dialogs
+  // register their own handlers above this one.
+  useEscapeClose(true, onClose);
+
+  // Only the topmost layer stays visible: while any dialog is open the rent
+  // screen steps aside completely and returns when the dialog closes.
+  const modalDepth = useModalDepth();
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (rentingRoom) setRentingRoom(null);
-        else if (extendRoom) setExtendRoom(null);
-        else if (keysRoom) setKeysRoom(null);
-        else onClose();
-        return;
-      }
       if (rentingRoom || extendRoom || keysRoom) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const idx = floors.indexOf(activeFloor);
@@ -89,7 +92,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose, floors, activeFloor, rentingRoom, extendRoom, keysRoom]);
+  }, [floors, activeFloor, rentingRoom, extendRoom, keysRoom]);
 
   const totalRooms     = hotel.rooms.length;
   const occupiedCount  = hotel.rooms.filter((r) => isTaken(r.id)).length;
@@ -147,13 +150,16 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
     >
-      <Aurora />
-
       <motion.div
-        className="nex-glass nex-edge-light relative w-[min(1180px,92vw)] h-[min(800px,90vh)] flex flex-col rounded-[22px] overflow-hidden"
+        className="nex-glass relative w-[min(1180px,calc(92vw/var(--ui-scale)))] h-[min(800px,calc(90vh/var(--ui-scale)))] flex flex-col rounded-[12px] overflow-hidden"
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.9 }}
+        animate={{
+          opacity: modalDepth > 0 ? 0 : 1,
+          scale: modalDepth > 0 ? 0.98 : 1,
+          y: 0,
+        }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        style={{ pointerEvents: modalDepth > 0 ? 'none' : 'auto' }}
       >
         {/* ── Cinematic hero header ── */}
         <header className="relative shrink-0 h-[150px] overflow-hidden">
@@ -165,10 +171,10 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(var(--nex-accent-rgb) / 0.22), transparent 60%)' }} />
+            <div className="absolute inset-0 bg-nex-bg" />
           )}
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,8,11,0.4) 0%, rgba(8,8,11,0.72) 55%, rgba(11,11,15,0.97) 100%)' }} />
-          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 130% at 0% 0%, rgb(var(--nex-accent-rgb) / 0.18), transparent 55%)' }} />
+          {/* Scrim over the photo fading into the solid panel surface below */}
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(26,27,30,0.4) 0%, rgba(26,27,30,0.75) 55%, #1a1b1e 100%)' }} />
 
           <div className="relative h-full flex flex-col justify-between p-5">
             <div className="flex items-start justify-end gap-1.5">
@@ -181,18 +187,21 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                     () => { void fetchNui('rentBuyHotel'); },
                     { confirmLabel: fmt(ui.confirm_buy_label, { price: hotel.retail_price.toLocaleString() }) },
                   )}
-                  className="nex-btn-primary text-[12px] py-1.5 px-3"
+                  className="nex-btn-primary h-8 px-3 text-[12px]"
                   title={fmt(ui.buy_for_sale_title, { job: hotel.job_name ?? '' })}
                 >
                   <FiShoppingCart className="w-3.5 h-3.5" />
                   {fmt(ui.btn_buy, { price: hotel.retail_price.toLocaleString() })}
                 </motion.button>
               )}
-              <button onClick={() => fetchNui('rentRecovery')} className="nex-btn text-[12px] py-1.5 px-3" title={ui.btn_recovery_title}>
+              <button onClick={() => fetchNui('rentRecovery')} className="nex-btn h-8 px-3 text-[12px]" title={ui.btn_recovery_title}>
                 <FiArchive className="w-3.5 h-3.5" />
                 {ui.btn_recovery}
               </button>
-              <motion.button whileHover={{ rotate: 90 }} whileTap={{ scale: 0.9 }} transition={spring} onClick={onClose} className="nex-btn-ghost p-2">
+              <motion.button
+                whileHover={{ rotate: 90 }} whileTap={{ scale: 0.9 }} transition={spring} onClick={onClose}
+                className="w-9 h-9 rounded-nex border border-nex-border-light bg-nex-card hover:bg-nex-hover hover:border-nex-border-bright flex items-center justify-center text-nex-subtle hover:text-white transition-colors"
+              >
                 <FiX className="w-4 h-4" />
               </motion.button>
             </div>
@@ -201,12 +210,12 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
               <div className="min-w-0">
                 <motion.h2
                   initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                  className="text-[26px] font-extrabold text-white truncate tracking-tight leading-none"
+                  className="text-[22px] font-bold text-white truncate tracking-tight leading-tight"
                   style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
                 >
                   {hotel.name}
                 </motion.h2>
-                <p className="text-[12px] text-nex-subtle mt-2 flex items-center gap-1.5">
+                <p className="text-[13px] text-nex-subtle mt-2 flex items-center gap-1.5">
                   <FiHome className="w-3 h-3 text-nex-accent-soft" /> {ui.rent_subtitle}
                 </p>
               </div>
@@ -246,7 +255,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
 
         {/* Floor pills */}
         {floors.length > 0 && (
-          <div className="px-5 py-2.5 border-b border-nex-border bg-nex-bg/40 flex items-center gap-2">
+          <div className="px-5 py-2.5 border-b border-nex-border bg-nex-bg flex items-center gap-2">
             <button onClick={() => stepFloor(-1)} disabled={floors.indexOf(activeFloor) === 0}
               className="nex-btn-ghost p-1.5 disabled:opacity-30">
               <FiChevronLeft className="w-3.5 h-3.5" />
@@ -259,15 +268,15 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                 return (
                   <button key={f} onClick={() => setActiveFloor(f)}
                     className={[
-                      'flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-semibold transition-all',
+                      'flex-shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-nex text-[13px] font-semibold transition-all',
                       active
                         ? 'bg-white text-accent-fg shadow-[0_0_0_1px_rgb(var(--nex-accent-rgb)_/_0.30),0_4px_10px_-2px_rgb(var(--nex-accent-rgb)_/_0.18)]'
                         : 'bg-nex-elevated text-nex-text border border-nex-border hover:bg-nex-hover hover:border-nex-border-light',
                     ].join(' ')}>
                     <span>{ui.floor_label} {f}</span>
                     <span className={[
-                      'font-mono tabular-nums text-[10px] px-1.5 py-px rounded',
-                      active ? 'bg-black/15 text-accent-fg' : avail === 0 ? 'bg-nex-danger-dim text-nex-danger' : 'bg-white/10 text-nex-bright',
+                      'font-mono tabular-nums text-[11px] px-1.5 py-px rounded',
+                      active ? 'bg-black/15 text-accent-fg' : avail === 0 ? 'bg-nex-danger-dim text-nex-danger' : 'bg-nex-active text-white',
                     ].join(' ')}>{avail}/{list.length}</span>
                   </button>
                 );
@@ -278,7 +287,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
               <FiChevronRight className="w-3.5 h-3.5" />
             </button>
             <span className="w-px h-4 bg-nex-border mx-1" />
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-nex-text cursor-pointer flex-shrink-0">
+            <label className="inline-flex items-center gap-1.5 text-[12px] text-nex-text cursor-pointer flex-shrink-0">
               <input type="checkbox" checked={hideOccupied} onChange={(e) => setHideOccupied(e.target.checked)} />
               <span>{ui.hide_occupied}</span>
             </label>
@@ -309,7 +318,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
           )}
         </div>
 
-        <footer className="px-5 py-2.5 border-t border-nex-border bg-nex-bg/40 flex items-center justify-between text-[10px] text-nex-muted">
+        <footer className="px-5 py-2.5 border-t border-nex-border bg-nex-bg rounded-b-[12px] flex items-center justify-between text-[12px] text-nex-muted">
           <div className="flex items-center gap-3">
             <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">←</span> <span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">→</span> {ui.footer_floor}</span>
             <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">Esc</span> {ui.footer_close}</span>
@@ -415,16 +424,21 @@ function KeyManagerModal({
     }
   };
 
-  return (
-    <div className="absolute inset-0 z-[60] flex items-center justify-center animate-fade-in">
-      <div className="absolute inset-0 bg-black/75" />
-      <div className="relative w-[520px] bg-gradient-panel rounded-nex-lg shadow-modal animate-scale-in overflow-hidden">
-        <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
+  useEscapeClose(true, onClose);
+  const { isTop } = useModalLayer(true);
 
-        <header className="px-5 py-3 border-b border-nex-border flex items-center justify-between">
+  return createPortal(
+    <div
+      className={`fixed inset-0 z-[60] flex items-center justify-center animate-fade-in transition-opacity duration-200 ${
+        isTop ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+    >
+      <div className="absolute inset-0 bg-black/75" onMouseDown={(e) => e.target === e.currentTarget && onClose()} />
+      <div className="relative w-[520px] nex-glass rounded-nex-lg animate-scale-in overflow-hidden">
+        <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
           <div>
-            <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight">{ui.keys_title}</h3>
-            <p className="text-[11px] text-nex-muted mt-0.5">{room.label}</p>
+            <h3 className="text-[15px] font-semibold text-white tracking-tight">{ui.keys_title}</h3>
+            <p className="text-[12px] text-nex-muted mt-0.5">{room.label}</p>
           </div>
           <button onClick={onClose} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
@@ -449,10 +463,10 @@ function KeyManagerModal({
 
           {message && (
             <div className={[
-              'mt-3 px-3 py-2 rounded-nex border text-[12px]',
+              'mt-3 px-3 py-2 rounded-nex border text-[13px]',
               message.type === 'success'
-                ? 'bg-white/5 border-white/15 text-nex-bright'
-                : 'bg-nex-danger-dim border-nex-danger/30 text-nex-danger',
+                ? 'bg-nex-card border-nex-border-bright text-nex-bright'
+                : 'bg-nex-danger-dim border-[#4a2a2d] text-nex-danger',
             ].join(' ')}>
               {message.text}
             </div>
@@ -461,30 +475,30 @@ function KeyManagerModal({
           <div className="mt-5">
             <div className="flex items-center justify-between mb-2">
               <div className="nex-section-header">{ui.keys_active}</div>
-              <button onClick={() => { void onRefresh(); }} disabled={loading || busy} className="nex-btn-ghost text-[11px] py-1">
+              <button onClick={() => { void onRefresh(); }} disabled={loading || busy} className="nex-btn-ghost text-[12px]">
                 {ui.keys_refresh}
               </button>
             </div>
 
             <div className="rounded-nex border border-nex-border bg-nex-card overflow-hidden">
               {loading ? (
-                <div className="px-4 py-6 text-center text-[12px] text-nex-muted">{ui.keys_loading}</div>
+                <div className="px-4 py-6 text-center text-[13px] text-nex-muted">{ui.keys_loading}</div>
               ) : keys.length === 0 ? (
-                <div className="px-4 py-6 text-center text-[12px] text-nex-muted">{ui.keys_none}</div>
+                <div className="px-4 py-6 text-center text-[13px] text-nex-muted">{ui.keys_none}</div>
               ) : (
                 keys.map((key) => (
                   <div key={key.identifier} className="px-4 py-3 border-b border-nex-border last:border-b-0 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-white/5 border border-nex-border flex items-center justify-center text-nex-bright">
+                    <div className="w-8 h-8 rounded-md bg-nex-elevated border border-nex-border-light flex items-center justify-center text-nex-bright">
                       <FiUser className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-semibold text-nex-bright truncate">{key.name || ui.keys_unknown_player}</div>
-                      <div className="text-[10px] text-nex-muted font-mono truncate">{key.identifier}</div>
+                      <div className="text-[14px] font-semibold text-white truncate">{key.name || ui.keys_unknown_player}</div>
+                      <div className="text-[11px] text-nex-muted font-mono truncate">{key.identifier}</div>
                     </div>
-                    <span className={['text-[10px] font-semibold', key.online ? 'text-nex-bright' : 'text-nex-muted'].join(' ')}>
+                    <span className={['text-[11px] font-semibold', key.online ? 'text-nex-bright' : 'text-nex-muted'].join(' ')}>
                       {key.online ? ui.keys_online : ui.keys_offline}
                     </span>
-                    <button onClick={() => { void removeKey(key.identifier); }} disabled={busy} className="nex-btn-danger text-[11px] py-1 px-2.5">
+                    <button onClick={() => { void removeKey(key.identifier); }} disabled={busy} className="nex-btn-danger h-8 px-3 text-[12px]">
                       {ui.keys_remove}
                     </button>
                   </div>
@@ -494,7 +508,8 @@ function KeyManagerModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -522,8 +537,8 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
   return (
     <div
       className={[
-        'px-5 py-2.5 border-b border-white/10 flex items-center gap-3 text-[12px] text-nex-bright transition-colors duration-700',
-        justUpdated ? 'bg-white/15' : 'bg-white/5',
+        'px-5 py-2.5 border-b border-nex-border flex items-center gap-3 text-[13px] text-nex-bright transition-colors duration-700',
+        justUpdated ? 'bg-nex-active' : 'bg-nex-card',
       ].join(' ')}
     >
       <FiCheck className="w-3.5 h-3.5 flex-shrink-0" />
@@ -544,13 +559,13 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
           </>
         )}
       </span>
-      <button onClick={onExtend} className="nex-btn-primary text-[11px] py-1 px-2.5">
+      <button onClick={onExtend} className="nex-btn-primary h-8 px-3 text-[12px]">
         <FiClock className="w-3 h-3" /> {ui.btn_extend}
       </button>
-      <button onClick={onManageKeys} className="nex-btn text-[11px] py-1 px-2.5">
+      <button onClick={onManageKeys} className="nex-btn h-8 px-3 text-[12px]">
         <FiKey className="w-3 h-3" /> {ui.btn_keys}
       </button>
-      <button onClick={onCheckout} className="nex-btn-danger text-[11px] py-1 px-2.5">
+      <button onClick={onCheckout} className="nex-btn-danger h-8 px-3 text-[12px]">
         <FiLogOut className="w-3 h-3" /> {ui.btn_checkout}
       </button>
     </div>
@@ -576,27 +591,31 @@ function DaysPickerModal({
     ? Math.max(currentExpiresAt, Math.floor(Date.now() / 1000)) + days * 86400
     : Math.floor(Date.now() / 1000) + days * 86400;
 
+  useEscapeClose(true, onCancel);
+  const { isTop } = useModalLayer(true);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-      if (e.key === 'Enter')  onConfirm(days);
+      if (e.key === 'Enter') onConfirm(days);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [days, onCancel, onConfirm]);
+  }, [days, onConfirm]);
 
   const clamp = (n: number) => Math.max(MIN_DAYS, Math.min(MAX_DAYS, Math.floor(n) || MIN_DAYS));
 
-  return (
-    <div className="absolute inset-0 z-[60] flex items-center justify-center animate-fade-in">
-      <div className="absolute inset-0 bg-black/75" />
-      <div className="relative w-[440px] bg-gradient-panel rounded-nex-lg shadow-modal animate-scale-in overflow-hidden">
-        <span className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-nex-accent/55 to-transparent pointer-events-none" />
-
-        <header className="px-5 py-3 border-b border-nex-border flex items-center justify-between">
+  return createPortal(
+    <div
+      className={`fixed inset-0 z-[60] flex items-center justify-center animate-fade-in transition-opacity duration-200 ${
+        isTop ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+    >
+      <div className="absolute inset-0 bg-black/75" onMouseDown={(e) => e.target === e.currentTarget && onCancel()} />
+      <div className="relative w-[440px] nex-glass rounded-nex-lg animate-scale-in overflow-hidden">
+        <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
           <div>
-            <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight">{title}</h3>
-            <p className="text-[11px] text-nex-muted mt-0.5">{subtitle}</p>
+            <h3 className="text-[15px] font-semibold text-white tracking-tight">{title}</h3>
+            <p className="text-[12px] text-nex-muted mt-0.5">{subtitle}</p>
           </div>
           <button onClick={onCancel} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
@@ -631,7 +650,7 @@ function DaysPickerModal({
             {[1, 3, 7, 14, 30].map((d) => (
               <button key={d} onClick={() => setDays(d)}
                 className={[
-                  'flex-1 text-[11px] py-1 rounded font-mono tabular-nums transition-colors',
+                  'flex-1 h-8 rounded-nex text-[12px] font-mono tabular-nums transition-colors',
                   days === d ? 'bg-white text-accent-fg' : 'bg-nex-elevated text-nex-subtle hover:bg-nex-hover',
                 ].join(' ')}>
                 {d}d
@@ -649,21 +668,23 @@ function DaysPickerModal({
             />
           </div>
 
-          <div className="mt-4 flex gap-2">
-            <button onClick={onCancel} className="nex-btn flex-1">{ui.btn_cancel}</button>
-            <button onClick={() => onConfirm(days)} className="nex-btn-primary flex-1">
-              {fmt(ui.confirm_for_amount, { label: confirmLabel, total: total.toLocaleString() })}
-            </button>
-          </div>
+        </div>
+
+        <div className="px-5 py-3.5 border-t border-nex-border bg-nex-bg flex gap-2">
+          <button onClick={onCancel} className="nex-btn flex-1">{ui.btn_cancel}</button>
+          <button onClick={() => onConfirm(days)} className="nex-btn-primary flex-1">
+            {fmt(ui.confirm_for_amount, { label: confirmLabel, total: total.toLocaleString() })}
+          </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 function SumRow({ k, v, highlight }: { k: string; v: string; highlight?: boolean }) {
   return (
-    <div className="px-3.5 py-2 flex items-center justify-between text-[12px]">
+    <div className="px-3.5 py-2.5 flex items-center justify-between text-[13px]">
       <span className="text-nex-muted">{k}</span>
       <span className={`font-mono tabular-nums ${highlight ? 'text-nex-bright text-[14px] font-bold' : 'text-nex-text'}`}>{v}</span>
     </div>
@@ -677,8 +698,8 @@ function HeroStat({ label, value, total, tone }: {
   const color = { good: 'text-nex-bright', warn: 'text-nex-danger', muted: 'text-nex-subtle' }[tone];
   const shown = useCountUp(value, 600);
   return (
-    <div className="nex-glass rounded-[14px] px-3.5 py-2 min-w-[82px] text-center">
-      <div className="text-[10px] font-semibold text-nex-muted">{label}</div>
+    <div className="nex-card rounded-nex px-3.5 py-2 min-w-[82px] text-center">
+      <div className="text-[11px] font-semibold text-nex-muted">{label}</div>
       <div className="flex items-baseline justify-center gap-1 mt-1">
         <span className={`text-[22px] font-extrabold tabular-nums leading-none ${color}`}>{shown}</span>
         <span className="text-[11px] text-nex-dim">/{total}</span>
@@ -692,8 +713,8 @@ function HeroPrice({ min, max }: { min: number; max: number }) {
   const has = min !== Infinity && max !== 0;
   const same = min === max;
   return (
-    <div className="nex-glass rounded-[14px] px-3.5 py-2 min-w-[92px] text-center">
-      <div className="text-[10px] font-semibold text-nex-muted">{has && !same ? ui.price_from : ui.price_label}</div>
+    <div className="nex-card rounded-nex px-3.5 py-2 min-w-[92px] text-center">
+      <div className="text-[11px] font-semibold text-nex-muted">{has && !same ? ui.price_from : ui.price_label}</div>
       <div className="text-[19px] font-extrabold tabular-nums text-nex-bright leading-none mt-1">
         {has ? `$${min.toLocaleString()}` : '—'}
       </div>
@@ -726,32 +747,29 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
       className={[
         'group relative text-left rounded-nex border p-3 min-h-[108px] will-change-transform overflow-hidden flex flex-col',
         owned
-          ? 'border-nex-accent/45 cursor-default gap-1.5'
+          ? 'bg-nex-hover border-nex-border-bright cursor-default gap-1.5'
           : taken
-            ? 'border-nex-danger/35 cursor-not-allowed'
+            ? 'bg-nex-danger-dim border-[#4a2a2d] cursor-not-allowed'
             : blocked
-              ? 'bg-nex-card border-nex-border opacity-50 cursor-not-allowed gap-1.5'
-              : 'nex-card border-nex-border hover:border-white/40 cursor-pointer gap-1.5',
+              ? 'bg-nex-card border-nex-border-light opacity-50 cursor-not-allowed gap-1.5'
+              : 'nex-card border-nex-border-light hover:border-nex-border-bright hover:bg-nex-hover cursor-pointer gap-1.5',
       ].join(' ')}
       style={
         owned
-          ? { background: 'linear-gradient(150deg, rgb(var(--nex-accent-rgb) / 0.16), rgba(14,14,18,0.6))', boxShadow: 'inset 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.28)' }
-          : taken
-            ? { background: 'linear-gradient(150deg, rgba(38,12,13,0.55), rgba(14,8,9,0.62))', boxShadow: 'inset 0 0 0 1px rgba(248,113,113,0.24)' }
-            : !disabled
-              ? { ...tilt.style, boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8), 0 0 22px -12px rgb(var(--nex-accent-rgb) / 0.35), inset 0 1px 0 rgba(255,255,255,0.04)' }
-              : undefined
+          ? { boxShadow: 'inset 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.35)' }
+          : !disabled
+            ? { ...tilt.style, boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8)' }
+            : undefined
       }
     >
       {owned ? (
         <>
-          <div className="relative z-10 text-[11px] font-semibold text-nex-bright truncate">{room.label}</div>
+          <div className="relative z-10 text-[13px] font-semibold text-nex-bright truncate">{room.label}</div>
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-1.5">
-            <span className="w-9 h-9 rounded-full flex items-center justify-center border border-nex-accent/50"
-              style={{ background: 'rgb(var(--nex-accent-rgb) / 0.14)' }}>
-              <FiKey className="w-4 h-4 text-nex-accent-soft" />
+            <span className="w-9 h-9 rounded-full flex items-center justify-center border border-nex-border-bright bg-nex-active">
+              <FiKey className="w-4 h-4 text-white" />
             </span>
-            <span className="text-[10px] font-bold text-nex-accent-soft tracking-[0.04em]">{ui.tile_yours}</span>
+            <span className="text-[11px] font-bold text-white tracking-[0.04em]">{ui.tile_yours}</span>
           </div>
         </>
       ) : taken ? (
@@ -762,39 +780,38 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
           <span aria-hidden className="absolute -top-7 -right-7 w-16 h-16 rounded-full pointer-events-none"
             style={{ background: 'radial-gradient(circle, rgba(248,113,113,0.32), transparent 70%)' }} />
 
-          <div className="relative z-10 text-[11px] font-semibold text-[#fca5a5] truncate">{room.label}</div>
+          <div className="relative z-10 text-[13px] font-semibold text-[#fca5a5] truncate">{room.label}</div>
 
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-1.5">
             <motion.span
               initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
               animate={{ scale: 1, opacity: 1, rotate: 0 }}
               transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-              className="w-9 h-9 rounded-full flex items-center justify-center border border-nex-danger/50"
-              style={{ background: 'rgba(248,113,113,0.14)', boxShadow: '0 0 18px -4px rgba(248,113,113,0.55)' }}
+              className="w-9 h-9 rounded-full flex items-center justify-center border border-[#6e3a3e] bg-[#3a2528]"
             >
               <FiLock className="w-4 h-4 text-nex-danger" />
             </motion.span>
-            <span className="text-[10px] font-bold text-nex-danger tracking-[0.04em]">{ui.tile_occupied}</span>
+            <span className="text-[11px] font-bold text-nex-danger tracking-[0.04em]">{ui.tile_occupied}</span>
           </div>
         </>
       ) : (
         <>
           {/* Top-right available badge */}
-          <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10 bg-white/10 text-nex-bright group-hover:bg-white group-hover:text-accent-fg transition-colors">
+          <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10 bg-nex-active text-white group-hover:bg-white group-hover:text-accent-fg transition-colors">
             <FiCheck className="w-2.5 h-2.5" />
           </span>
 
-          <div className="text-[12px] font-semibold tracking-tight pr-7 truncate relative z-[5] text-nex-bright">
+          <div className="text-[13px] font-semibold tracking-tight pr-7 truncate relative z-[5] text-nex-bright">
             {room.label}
           </div>
           <div className="text-[14px] font-bold tabular-nums relative z-[5] text-nex-bright">
-            ${room.price}<span className="text-[10px] text-nex-dim font-medium ml-0.5">{ui.per_night}</span>
+            ${room.price}<span className="text-[11px] text-nex-dim font-medium ml-0.5">{ui.per_night}</span>
           </div>
 
           {features.length > 0 ? (
             <div className="flex items-center gap-1 text-nex-subtle">{features}</div>
           ) : (
-            <span className="text-[9px] text-nex-dim italic">{ui.tile_basic}</span>
+            <span className="text-[11px] text-nex-dim italic">{ui.tile_basic}</span>
           )}
         </>
       )}
@@ -805,8 +822,8 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
 function EmptyState({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="rounded-nex border border-dashed border-nex-border bg-nex-card/40 p-10 text-center">
-      <div className="text-sm text-nex-subtle">{title}</div>
-      <div className="text-[12px] text-nex-muted mt-1">{subtitle}</div>
+      <div className="text-[14px] font-medium text-nex-subtle">{title}</div>
+      <div className="text-[13px] text-nex-muted mt-1">{subtitle}</div>
     </div>
   );
 }

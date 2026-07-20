@@ -27,9 +27,9 @@ SchemaReady = false
 -- via ALTER (it's always part of the CREATE) — we only verify its presence.
 local SCHEMA = {
     {
-        name = 'nex_hotels',
+        name = 'nexdev_hotels',
         create = [[
-CREATE TABLE IF NOT EXISTS `nex_hotels` (
+CREATE TABLE IF NOT EXISTS `nexdev_hotels` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `name` VARCHAR(96) NOT NULL,
     `description` TEXT NULL,
@@ -90,9 +90,9 @@ CREATE TABLE IF NOT EXISTS `nex_hotels` (
         },
     },
     {
-        name = 'nex_hotel_rooms',
+        name = 'nexdev_hotel_rooms',
         create = [[
-CREATE TABLE IF NOT EXISTS `nex_hotel_rooms` (
+CREATE TABLE IF NOT EXISTS `nexdev_hotel_rooms` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `hotel_id` INT UNSIGNED NOT NULL,
     `floor_number` INT UNSIGNED NOT NULL DEFAULT 1,
@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rooms` (
     `minibar_x` FLOAT NULL,  `minibar_y` FLOAT NULL,  `minibar_z` FLOAT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uniq_room` (`hotel_id`, `floor_number`, `room_number`),
-    CONSTRAINT `fk_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nex_hotels` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nexdev_hotels` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
         columns = {
             { name = 'id',           def = 'INT UNSIGNED NOT NULL AUTO_INCREMENT', keyCol = true },
@@ -154,15 +154,15 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rooms` (
         },
     },
     {
-        name = 'nex_hotel_elevators',
+        name = 'nexdev_hotel_elevators',
         create = [[
-CREATE TABLE IF NOT EXISTS `nex_hotel_elevators` (
+CREATE TABLE IF NOT EXISTS `nexdev_hotel_elevators` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `hotel_id` INT UNSIGNED NOT NULL,
     `name` VARCHAR(64) NOT NULL,
     PRIMARY KEY (`id`),
     KEY `fk_elev_hotel` (`hotel_id`),
-    CONSTRAINT `fk_elev_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nex_hotels` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_elev_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nexdev_hotels` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
         columns = {
             { name = 'id',       def = 'INT UNSIGNED NOT NULL AUTO_INCREMENT', keyCol = true },
@@ -172,9 +172,9 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_elevators` (
         indexes = {},
     },
     {
-        name = 'nex_hotel_elevator_stops',
+        name = 'nexdev_hotel_elevator_stops',
         create = [[
-CREATE TABLE IF NOT EXISTS `nex_hotel_elevator_stops` (
+CREATE TABLE IF NOT EXISTS `nexdev_hotel_elevator_stops` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `elevator_id` INT UNSIGNED NOT NULL,
     `label` VARCHAR(64) NOT NULL,
@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_elevator_stops` (
     `h` FLOAT NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     KEY `fk_stop_elev` (`elevator_id`),
-    CONSTRAINT `fk_stop_elev` FOREIGN KEY (`elevator_id`) REFERENCES `nex_hotel_elevators` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_stop_elev` FOREIGN KEY (`elevator_id`) REFERENCES `nexdev_hotel_elevators` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
         columns = {
             { name = 'id',          def = 'INT UNSIGNED NOT NULL AUTO_INCREMENT', keyCol = true },
@@ -200,9 +200,9 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_elevator_stops` (
         indexes = {},
     },
     {
-        name = 'nex_hotel_rentals',
+        name = 'nexdev_hotel_rentals',
         create = [[
-CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
+CREATE TABLE IF NOT EXISTS `nexdev_hotel_rentals` (
     `hotel_id` INT UNSIGNED NOT NULL,
     `room_id` INT UNSIGNED NOT NULL,
     `owner_identifier` VARCHAR(96) NOT NULL,
@@ -210,8 +210,8 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
     `expires_at` DATETIME NULL,
     PRIMARY KEY (`hotel_id`, `room_id`),
     KEY `idx_owner_per_hotel` (`hotel_id`, `owner_identifier`),
-    CONSTRAINT `fk_rent_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nex_hotels` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_rent_room`  FOREIGN KEY (`room_id`)  REFERENCES `nex_hotel_rooms` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_rent_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `nexdev_hotels` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_rent_room`  FOREIGN KEY (`room_id`)  REFERENCES `nexdev_hotel_rooms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
         columns = {
             { name = 'hotel_id',         def = 'INT UNSIGNED NOT NULL', keyCol = true },
@@ -227,9 +227,9 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_rentals` (
         },
     },
     {
-        name = 'nex_hotel_room_keys',
+        name = 'nexdev_hotel_room_keys',
         create = [[
-CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
+CREATE TABLE IF NOT EXISTS `nexdev_hotel_room_keys` (
     `hotel_id` INT UNSIGNED NOT NULL,
     `room_id` INT UNSIGNED NOT NULL,
     `holder_identifier` VARCHAR(96) NOT NULL,
@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS `nex_hotel_room_keys` (
     `granted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`hotel_id`, `room_id`, `holder_identifier`),
     KEY `idx_holder_per_hotel` (`hotel_id`, `holder_identifier`),
-    CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nex_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
+    CONSTRAINT `fk_key_rental` FOREIGN KEY (`hotel_id`, `room_id`) REFERENCES `nexdev_hotel_rentals` (`hotel_id`, `room_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
         columns = {
             { name = 'hotel_id',          def = 'INT UNSIGNED NOT NULL', keyCol = true },
@@ -310,7 +310,7 @@ local function runFile(filename, allowFail)
     if not sql then
         -- Not fatal: VerifySchema rebuilds the schema from the embedded
         -- definitions regardless of whether this file is present.
-        print(('[nex_hotels] %s not found (looked in imports/ and resource root) — relying on the schema check.'):format(filename))
+        print(('[nexdev_hotels] %s not found (looked in imports/ and resource root) — relying on the schema check.'):format(filename))
         return true
     end
 
@@ -321,18 +321,18 @@ local function runFile(filename, allowFail)
         if not ok then
             if allowFail then
                 if not isExpectedMigrationDrift(err) then
-                    print(('[nex_hotels][%s] Skipped: %s'):format(path, tostring(err):sub(1, 200)))
+                    print(('[nexdev_hotels][%s] Skipped: %s'):format(path, tostring(err):sub(1, 200)))
                 end
                 skipped = skipped + 1
             else
-                print(('[nex_hotels][%s] FAILED: %s'):format(path, err))
-                print(('[nex_hotels] Offending statement:\n%s'):format(stmt))
+                print(('[nexdev_hotels][%s] FAILED: %s'):format(path, err))
+                print(('[nexdev_hotels] Offending statement:\n%s'):format(stmt))
                 return false
             end
         end
     end
     if allowFail and skipped > 0 then
-        print(('[nex_hotels][%s] %d/%d statements were no-ops (already applied).'):format(path, skipped, total))
+        print(('[nexdev_hotels][%s] %d/%d statements were no-ops (already applied).'):format(path, skipped, total))
     end
     return true
 end
@@ -515,7 +515,7 @@ function InstallSchema()
     --    permissions) stops here — but a *missing* file is tolerated, since
     --    the schema check below can build everything from scratch anyway.
     if not runFile('install.sql', false) then
-        print('[nex_hotels] install.sql failed — falling back to the embedded schema check.')
+        print('[nexdev_hotels] install.sql failed — falling back to the embedded schema check.')
     end
 
     -- 2. One-off transforms for upgrading older installs (renames, dropped
@@ -527,8 +527,8 @@ function InstallSchema()
     --     Config.RentLimits.PerHotel a character can hold several. Done here (not
     --     only in migrations.sql) so the upgrade applies even if that file is gone.
     --     Silent + idempotent — errors when already dropped are expected.
-    pcall(MySQL.update.await, 'ALTER TABLE `nex_hotel_rentals` DROP INDEX `uniq_owner_per_hotel`')
-    pcall(MySQL.update.await, 'ALTER TABLE `nex_hotel_room_keys` DROP INDEX `uniq_holder_per_hotel`')
+    pcall(MySQL.update.await, 'ALTER TABLE `nexdev_hotel_rentals` DROP INDEX `uniq_owner_per_hotel`')
+    pcall(MySQL.update.await, 'ALTER TABLE `nexdev_hotel_room_keys` DROP INDEX `uniq_holder_per_hotel`')
 
     -- 3. Authoritative schema check + auto-repair. This is the real guarantee
     --    that every table and column exists, independent of the files above.
@@ -552,7 +552,7 @@ end
 
 if lib and lib.addCommand then
     lib.addCommand('hotelschemacheck', {
-        help = 'Verify + auto-repair the nex_hotels database schema',
+        help = 'Verify + auto-repair the nexdev_hotels database schema',
         restricted = adminAces(),
     }, function(source)
         local report = VerifySchema({ autofix = true })
@@ -567,7 +567,7 @@ if lib and lib.addCommand then
             else
                 msg = ('Schema check FAILED — %d unresolved problem(s). See server console.'):format(#report.problems)
             end
-            TriggerClientEvent('nex_hotels:client:notify', source, msg, report.ok and 'success' or 'error')
+            TriggerClientEvent('nexdev_hotels:client:notify', source, msg, report.ok and 'success' or 'error')
         end
     end)
 end

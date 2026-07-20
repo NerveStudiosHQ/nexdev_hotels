@@ -4,6 +4,7 @@ import { fetchNui } from '../utils/fetchNui';
 import { useLocales, fmt, fmtJsx } from '../providers/LocaleProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import { slideVariants, spring, useCountUp } from '../utils/motion';
+import { Row, Toggle, Dropdown } from './ui';
 import {
   FiEdit2, FiMapPin, FiTrash2, FiPlus, FiHome, FiLogOut, FiPackage,
   FiUser, FiLock, FiCoffee, FiGrid, FiNavigation, FiArrowUp, FiBriefcase, FiDollarSign, FiTag,
@@ -81,8 +82,8 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
 
   return (
     <div className="h-full flex flex-col">
-      {/* ── Cinematic hero header ── */}
-      <div className="relative shrink-0 h-[182px] overflow-hidden">
+      {/* ── Hero header ── */}
+      <div className="relative shrink-0 h-[170px] overflow-hidden">
         {hotel.image ? (
           <motion.img
             key={hotel.image}
@@ -93,10 +94,10 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
             className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgb(var(--nex-accent-rgb) / 0.22), transparent 60%)' }} />
+          <div className="absolute inset-0 bg-nex-bg" />
         )}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,8,11,0.32) 0%, rgba(8,8,11,0.68) 52%, rgba(11,11,15,0.97) 100%)' }} />
-        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 130% at 0% 0%, rgb(var(--nex-accent-rgb) / 0.20), transparent 55%)' }} />
+        {/* Scrim over the photo fading into the solid panel surface below */}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(26,27,30,0.35) 0%, rgba(26,27,30,0.72) 52%, #1a1b1e 100%)' }} />
 
         <div className="relative h-full flex flex-col justify-end px-7 pb-4">
           <div className="flex items-end justify-between gap-4">
@@ -107,13 +108,13 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
                   onChange={(e) => setName(e.target.value)}
                   onBlur={renameSubmit}
                   onKeyDown={(e) => e.key === 'Enter' ? renameSubmit() : e.key === 'Escape' && setRenaming(false)}
-                  className="nex-input text-lg font-bold max-w-md"
+                  className="nex-input text-[18px] font-bold max-w-md"
                 />
               ) : (
                 <div className="flex items-center gap-2 group">
                   <motion.h2
                     initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-[28px] font-extrabold text-white truncate tracking-tight leading-none"
+                    className="text-[22px] font-bold text-white truncate tracking-tight leading-tight"
                     style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
                   >
                     {hotel.name}
@@ -135,13 +136,13 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
                 )}
                 {features.hotelOwnership && hotel.owner_name && <StatChip icon={<FiUser />} value={hotel.owner_name} accent />}
                 {features.hotelOwnership && hotel.job_name && <StatChip icon={<FiBriefcase />} value={hotel.job_name} accent />}
-                <span className="text-[10px] text-nex-dim font-mono tabular-nums ml-0.5">#{hotel.id}</span>
+                <span className="text-[11px] text-nex-dim font-mono tabular-nums ml-0.5">#{hotel.id}</span>
               </motion.div>
             </div>
 
             {!isOwner && (
               <motion.button
-                whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={spring}
+                whileTap={{ scale: 0.96 }} transition={spring}
                 onClick={requestDelete} className="nex-btn-danger shrink-0"
               >
                 <FiTrash2 className="w-3.5 h-3.5" /> {ui.btn_delete}
@@ -168,16 +169,16 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
 
 function StatChip({ icon, value, accent }: { icon: React.ReactNode; value: React.ReactNode; accent?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-semibold border [&>svg]:w-3 [&>svg]:h-3 ${
-      accent ? 'text-nex-bright border-white/25 bg-white/[0.08]' : 'text-nex-subtle border-nex-border bg-black/35'
+    <span className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-nex text-[12px] font-semibold border tabular-nums [&>svg]:w-3.5 [&>svg]:h-3.5 ${
+      accent ? 'text-white border-nex-border-bright bg-nex-hover' : 'text-nex-subtle border-nex-border-light bg-nex-card'
     }`}>
-      <span className="text-nex-accent-soft inline-flex [&>svg]:w-3 [&>svg]:h-3">{icon}</span>
+      {icon}
       {value}
     </span>
   );
 }
 
-/* ─── Animated tab indicator ────────────────────────────────── */
+/* ─── Segmented tabs — deterministic sliding indicator ──────── */
 type Tab = 'details' | 'rooms' | 'elevators';
 
 function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
@@ -189,33 +190,29 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
     { key: 'rooms', label: ui.tab_rooms, icon: <FiGrid />, count: roomsCount },
     { key: 'elevators', label: ui.tab_elevators, icon: <FiArrowUp />, count: elevatorsCount },
   ];
+  const idx = Math.max(0, items.findIndex((it) => it.key === tab));
   return (
-    <div className="px-7 pt-4 pb-3">
-      <div className="inline-flex items-center gap-1 p-1 rounded-[13px] bg-black/35 border border-nex-border">
+    <div className="px-7 pt-4 pb-4">
+      {/* The indicator slides between equal-width segments via a deterministic
+          CSS transform so it stays still under the resolution scaling. */}
+      <div className="relative flex h-10 p-1 rounded-nex bg-nex-bg border border-nex-border">
+        <span
+          className="absolute top-1 bottom-1 left-1 rounded-[6px] bg-nex-active shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-200 ease-out"
+          style={{ width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${idx * 100}%)` }}
+        />
         {items.map((it) => {
           const active = tab === it.key;
           return (
             <button
               key={it.key}
               onClick={() => onChange(it.key)}
-              className="relative px-3.5 py-1.5 rounded-[10px] text-[13px] font-semibold tracking-tight"
+              className={`relative z-10 flex-1 flex items-center justify-center gap-2 px-3.5 rounded-[6px] text-[13px] font-semibold tracking-tight leading-none [&>svg]:w-4 [&>svg]:h-4 transition-colors ${
+                active ? 'text-white' : 'text-nex-muted hover:text-nex-text'
+              }`}
             >
-              {active && (
-                <motion.span
-                  layoutId="tab-pill"
-                  transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                  className="absolute inset-0 rounded-[10px] border border-white/15"
-                  style={{
-                    background: 'linear-gradient(180deg, rgb(var(--nex-accent-rgb) / 0.16), rgb(var(--nex-accent-rgb) / 0.05))',
-                    boxShadow: '0 0 0 1px rgb(var(--nex-accent-rgb) / 0.22), 0 6px 18px -8px rgb(var(--nex-accent-rgb) / 0.5)',
-                  }}
-                />
-              )}
-              <span className={`relative z-10 inline-flex items-center gap-2 [&>svg]:w-3.5 [&>svg]:h-3.5 ${active ? 'text-nex-bright' : 'text-nex-muted hover:text-nex-text'}`}>
-                <span className={active ? 'text-nex-accent-soft inline-flex' : 'inline-flex'}>{it.icon}</span>
-                {it.label}
-                {it.count !== undefined && <Pill>{it.count}</Pill>}
-              </span>
+              {it.icon}
+              <span>{it.label}</span>
+              {it.count !== undefined && <Pill>{it.count}</Pill>}
             </button>
           );
         })}
@@ -226,7 +223,7 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="ml-1 px-1.5 py-px rounded-full bg-black/40 border border-nex-border text-[10px] font-semibold text-nex-subtle tabular-nums">
+    <span className="inline-flex items-center justify-center h-[18px] min-w-[18px] px-1.5 rounded-full bg-nex-bg border border-nex-border-light text-[11px] font-semibold text-nex-subtle tabular-nums leading-none">
       {children}
     </span>
   );
@@ -283,7 +280,7 @@ function DetailsTab({ hotel, features, mode }: { hotel: Hotel; features: Feature
 
       {isAdmin && (
         <Section title={features.hotelOwnership ? ui.sec_pricing_interior : ui.sec_interior}>
-          <div className={features.hotelOwnership ? 'grid grid-cols-2 divide-x divide-nex-border' : ''}>
+          <div className="divide-y divide-nex-border">
             {features.hotelOwnership && (
               <PricingEditor retailPrice={hotel.retail_price} onSave={(retail_price) => update({ retail_price })} />
             )}
@@ -328,74 +325,64 @@ function OwnershipEditor({ hotel }: { hotel: Hotel }) {
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="divide-y divide-nex-border">
       {/* Current state banner */}
-      <div className="rounded-nex-sm border border-nex-border bg-nex-bg/50 px-3 py-2.5 text-[12px]">
-        {owned ? (
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-nex-bright font-semibold truncate">
-                {fmt(ui.own_owned_by, { name: hotel.owner_name ?? ui.own_unknown })}
+      <div className="px-4 py-3">
+        <div className="rounded-nex border border-nex-border bg-nex-bg px-3.5 py-2.5 text-[13px]">
+          {owned ? (
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-white font-semibold truncate">
+                  {fmt(ui.own_owned_by, { name: hotel.owner_name ?? ui.own_unknown })}
+                </div>
+                <div className="text-[11px] text-nex-muted font-mono truncate mt-0.5">
+                  {hotel.owner_identifier}
+                </div>
               </div>
-              <div className="text-[10px] text-nex-muted font-mono truncate mt-0.5">
-                {hotel.owner_identifier}
-              </div>
+              <button onClick={clear} className="nex-btn-danger h-8 px-3 text-[12px] flex-shrink-0">
+                {ui.own_clear}
+              </button>
             </div>
-            <button onClick={clear} className="nex-btn-danger text-[11px] py-1 px-2.5 flex-shrink-0">
-              {ui.own_clear}
-            </button>
-          </div>
-        ) : (
-          <span className="text-nex-muted italic">{ui.own_none}</span>
-        )}
+          ) : (
+            <span className="text-nex-muted italic">{ui.own_none}</span>
+          )}
+        </div>
       </div>
 
-      <div>
-        <label className="nex-label">{ui.own_job_label}</label>
-        <div className="flex gap-2">
-          <input
-            value={jobName}
-            onChange={(e) => setJobName(e.target.value)}
-            placeholder={ui.own_job_ph}
-            className="nex-input flex-1 font-mono"
-          />
-          <button onClick={saveJob} disabled={jobName.trim() === (hotel.job_name ?? '')} className="nex-btn-primary">
-            {ui.btn_save}
-          </button>
-        </div>
-        <p className="text-[10px] text-nex-muted mt-1.5 leading-relaxed">
-          {fmtJsx(ui.own_job_help, {
-            qb: <code className="font-mono">isboss=true</code>,
-            esx: <code className="font-mono">grade_name='boss'</code>,
-          })}
-        </p>
-      </div>
+      <Row label={ui.own_job_label} hint={fmtJsx(ui.own_job_help, {
+        qb: <code className="font-mono">isboss=true</code>,
+        esx: <code className="font-mono">grade_name='boss'</code>,
+      })}>
+        <input
+          value={jobName}
+          onChange={(e) => setJobName(e.target.value)}
+          placeholder={ui.own_job_ph}
+          className="nex-input w-[190px] font-mono"
+        />
+        <button onClick={saveJob} disabled={jobName.trim() === (hotel.job_name ?? '')} className="nex-btn-primary">
+          {ui.btn_save}
+        </button>
+      </Row>
 
       {!owned && (
-        <div>
-          <label className="nex-label">{ui.own_assign_label}</label>
-          <div className="flex gap-2">
-            <input
-              type="number"
-              min={1}
-              value={targetSource}
-              onChange={(e) => setTargetSource(e.target.value)}
-              placeholder={ui.own_assign_ph}
-              className="nex-input flex-1 font-mono tabular-nums"
-            />
-            <button
-              onClick={assign}
-              disabled={!hotel.job_name || !targetSource}
-              className="nex-btn-primary"
-              title={!hotel.job_name ? ui.own_assign_need_job : ''}
-            >
-              {ui.own_assign_btn}
-            </button>
-          </div>
-          <p className="text-[10px] text-nex-muted mt-1.5">
-            {ui.own_assign_help}
-          </p>
-        </div>
+        <Row label={ui.own_assign_label} hint={ui.own_assign_help}>
+          <input
+            type="number"
+            min={1}
+            value={targetSource}
+            onChange={(e) => setTargetSource(e.target.value)}
+            placeholder={ui.own_assign_ph}
+            className="nex-input w-[110px] text-center font-mono tabular-nums"
+          />
+          <button
+            onClick={assign}
+            disabled={!hotel.job_name || !targetSource}
+            className="nex-btn-primary"
+            title={!hotel.job_name ? ui.own_assign_need_job : ''}
+          >
+            {ui.own_assign_btn}
+          </button>
+        </Row>
       )}
     </div>
   );
@@ -403,10 +390,10 @@ function OwnershipEditor({ hotel }: { hotel: Hotel }) {
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-nex border border-nex-border bg-nex-card overflow-hidden shadow-card">
-      <header className="px-4 py-2.5 border-b border-nex-border bg-nex-bg/50 flex items-baseline justify-between">
+    <section className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden shadow-card">
+      <header className="px-4 py-3 border-b border-nex-border bg-nex-bg flex items-baseline justify-between gap-3">
         <h3 className="nex-section-header">{title}</h3>
-        {subtitle && <p className="text-[10px] text-nex-dim font-normal normal-case tracking-normal">{subtitle}</p>}
+        {subtitle && <p className="text-[12px] text-nex-muted font-normal normal-case tracking-normal truncate">{subtitle}</p>}
       </header>
       {children}
     </section>
@@ -423,17 +410,21 @@ function CoordRow({ label, coords, icon, primary, secondaryClick }: {
   const { ui } = useLocales();
   return (
     <div className="p-4 flex flex-col gap-2.5">
-      <div className="flex items-center gap-2 text-[11px] font-semibold text-nex-muted">
-        <span className="text-nex-bright">{icon}</span>
+      <div className="flex items-center gap-2 text-[14px] font-medium text-[#c1c2c5]">
+        <span className="text-white [&>svg]:w-4 [&>svg]:h-4">{icon}</span>
         {label}
       </div>
-      <div className="font-mono text-[13px] text-nex-bright tabular-nums">{fmtCoords(coords)}</div>
+      <div className="font-mono text-[13px] text-white tabular-nums">{fmtCoords(coords)}</div>
       <div className="flex gap-2 mt-1">
-        <button onClick={primary.onClick} className="nex-btn-primary flex-1 text-[12px] py-1.5">
+        <button onClick={primary.onClick} className="nex-btn-primary flex-1">
           {primary.label}
         </button>
-        <button onClick={secondaryClick} className="nex-btn-ghost px-3 text-[12px]" title={ui.btn_teleport_title}>
-          <FiNavigation className="w-3.5 h-3.5" />
+        <button
+          onClick={secondaryClick}
+          className="w-9 h-9 rounded-nex border border-nex-border-light bg-nex-elevated hover:bg-nex-active flex items-center justify-center text-nex-subtle hover:text-white transition-colors shrink-0"
+          title={ui.btn_teleport_title}
+        >
+          <FiNavigation className="w-4 h-4" />
         </button>
       </div>
     </div>
@@ -460,24 +451,24 @@ function DescriptionEditor({ description, image, roomDescription, roomImage, onS
   const dirty = d !== description || im !== image || rd !== roomDescription || ri !== roomImage;
 
   return (
-    <div className="p-4 space-y-3">
-      <div>
+    <div className="divide-y divide-nex-border">
+      <div className="px-4 py-3">
         <label className="nex-label">{ui.lbl_hotel_desc}</label>
-        <textarea value={d} onChange={(e) => setD(e.target.value)} className="nex-input h-16 resize-none" placeholder={ui.ph_hotel_desc} />
+        <textarea value={d} onChange={(e) => setD(e.target.value)} className="nex-input h-16 py-2 resize-none leading-snug" placeholder={ui.ph_hotel_desc} />
       </div>
-      <div>
+      <div className="px-4 py-3">
         <label className="nex-label">{ui.lbl_hotel_image}</label>
         <input value={im} onChange={(e) => setIm(e.target.value)} className="nex-input" placeholder="https://…" />
       </div>
-      <div>
+      <div className="px-4 py-3">
         <label className="nex-label">{ui.lbl_room_desc}</label>
-        <textarea value={rd} onChange={(e) => setRd(e.target.value)} className="nex-input h-16 resize-none" placeholder={ui.ph_room_desc} />
+        <textarea value={rd} onChange={(e) => setRd(e.target.value)} className="nex-input h-16 py-2 resize-none leading-snug" placeholder={ui.ph_room_desc} />
       </div>
-      <div>
+      <div className="px-4 py-3">
         <label className="nex-label">{ui.lbl_room_image}</label>
         <input value={ri} onChange={(e) => setRi(e.target.value)} className="nex-input" placeholder="https://…" />
       </div>
-      <div className="flex justify-end pt-1">
+      <div className="px-4 py-3 flex justify-end">
         <button
           onClick={() => onSave({ description: d, image: im, room_description: rd, room_image: ri })}
           disabled={!dirty}
@@ -511,34 +502,29 @@ function BlipEditor({ blip, onSave }: { blip: BlipShape | null; onSave: (b: Blip
   const save = () => onSave(enabled ? { sprite, color, scale, label } : false);
 
   return (
-    <div className="p-4 space-y-3">
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-        <span className="text-[12px] text-nex-text">{ui.blip_show}</span>
-      </label>
+    <div className="divide-y divide-nex-border">
+      <Row label={ui.blip_show}>
+        <Toggle value={enabled} onChange={setEnabled} />
+      </Row>
 
       {enabled && (
-        <div className="grid grid-cols-2 gap-3 pl-6 animate-fade-in">
-          <div>
-            <label className="nex-label">{ui.lbl_sprite}</label>
-            <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input tabular-nums" />
-          </div>
-          <div>
-            <label className="nex-label">{ui.lbl_color}</label>
-            <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input tabular-nums" />
-          </div>
-          <div>
-            <label className="nex-label">{ui.lbl_scale}</label>
-            <input type="number" step="0.1" value={scale} onChange={(e) => setScale(+e.target.value)} className="nex-input tabular-nums" />
-          </div>
-          <div>
-            <label className="nex-label">{ui.lbl_label}</label>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input" placeholder={ui.ph_blip_label} />
-          </div>
-        </div>
+        <>
+          <Row label={ui.lbl_sprite}>
+            <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+          </Row>
+          <Row label={ui.lbl_color}>
+            <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+          </Row>
+          <Row label={ui.lbl_scale}>
+            <input type="number" step="0.1" value={scale} onChange={(e) => setScale(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+          </Row>
+          <Row label={ui.lbl_label}>
+            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input w-[220px]" placeholder={ui.ph_blip_label} />
+          </Row>
+        </>
       )}
 
-      <div className="flex justify-end pt-1">
+      <div className="px-4 py-3 flex justify-end">
         <button onClick={save} className="nex-btn-primary">{ui.btn_save}</button>
       </div>
     </div>
@@ -573,36 +559,29 @@ function PedEditor({ ped, onSave }: { ped: PedShape | null; onSave: (payload: an
   };
 
   return (
-    <div className="p-4 space-y-3">
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-        <span className="text-[12px] text-nex-text">{ui.ped_spawn}</span>
-      </label>
+    <div className="divide-y divide-nex-border">
+      <Row label={ui.ped_spawn}>
+        <Toggle value={enabled} onChange={setEnabled} />
+      </Row>
 
       {enabled && (
-        <div className="space-y-3 pl-6 animate-fade-in">
-          <div>
-            <label className="nex-label">{ui.lbl_ped_model}</label>
-            <input value={hash} onChange={(e) => setHash(e.target.value)} className="nex-input font-mono" placeholder={ui.ph_ped_model} />
-          </div>
-          {ped && (
-            <div className="rounded-nex-sm bg-nex-bg/50 px-3 py-2 text-[11px] text-nex-muted font-mono">
-              {fmt(ui.ped_position, {
-                coords: `${ped.x.toFixed(1)}, ${ped.y.toFixed(1)}, ${ped.z.toFixed(1)}`,
-                heading: ped.heading.toFixed(1),
-              })}
-            </div>
-          )}
-          <div className="flex gap-2">
-            <button onClick={captureHere} className="nex-btn flex-1 text-[12px]">
-              <FiMapPin className="w-3.5 h-3.5" />
+        <>
+          <Row label={ui.lbl_ped_model} hint={ped ? fmt(ui.ped_position, {
+            coords: `${ped.x.toFixed(1)}, ${ped.y.toFixed(1)}, ${ped.z.toFixed(1)}`,
+            heading: ped.heading.toFixed(1),
+          }) : undefined}>
+            <input value={hash} onChange={(e) => setHash(e.target.value)} className="nex-input w-[280px] font-mono text-[13px]" placeholder={ui.ph_ped_model} />
+          </Row>
+          <div className="px-4 py-3">
+            <button onClick={captureHere} className="nex-btn w-full">
+              <FiMapPin className="w-4 h-4" />
               {ui.btn_set_ped_position}
             </button>
           </div>
-        </div>
+        </>
       )}
 
-      <div className="flex justify-end pt-1">
+      <div className="px-4 py-3 flex justify-end">
         <button onClick={save} className="nex-btn-primary">{ui.btn_save}</button>
       </div>
     </div>
@@ -615,19 +594,16 @@ function PricingEditor({ retailPrice, onSave }: { retailPrice: number; onSave: (
   const [v, setV] = useState(retailPrice);
   useEffect(() => { setV(retailPrice); }, [retailPrice]);
   return (
-    <div className="p-4 space-y-2.5">
-      <label className="nex-label">{ui.lbl_retail_price}</label>
-      <div className="flex gap-2">
-        <input
-          type="number"
-          value={v}
-          min={0}
-          onChange={(e) => setV(+e.target.value)}
-          className="nex-input flex-1 tabular-nums"
-        />
-        <button onClick={() => onSave(v)} disabled={v === retailPrice} className="nex-btn-primary">{ui.btn_save}</button>
-      </div>
-    </div>
+    <Row label={ui.lbl_retail_price}>
+      <input
+        type="number"
+        value={v}
+        min={0}
+        onChange={(e) => setV(+e.target.value)}
+        className="nex-input w-[140px] text-center tabular-nums"
+      />
+      <button onClick={() => onSave(v)} disabled={v === retailPrice} className="nex-btn-primary">{ui.btn_save}</button>
+    </Row>
   );
 }
 
@@ -636,17 +612,20 @@ function InteriorEditor({ type, onSave }: { type: 'ipl' | 'mlo' | null; onSave: 
   const [v, setV] = useState<string>(type ?? '');
   useEffect(() => { setV(type ?? ''); }, [type]);
   return (
-    <div className="p-4 space-y-2.5">
-      <label className="nex-label">{ui.lbl_interior_type}</label>
-      <div className="flex gap-2">
-        <select value={v} onChange={(e) => setV(e.target.value)} className="nex-input flex-1">
-          <option value="">{ui.opt_none}</option>
-          <option value="mlo">{ui.opt_mlo}</option>
-          <option value="ipl">{ui.opt_ipl}</option>
-        </select>
-        <button onClick={() => onSave(v)} disabled={v === (type ?? '')} className="nex-btn-primary">{ui.btn_save}</button>
+    <Row label={ui.lbl_interior_type}>
+      <div className="w-[240px]">
+        <Dropdown
+          value={v}
+          onChange={setV}
+          options={[
+            { value: '', label: ui.opt_none },
+            { value: 'mlo', label: ui.opt_mlo },
+            { value: 'ipl', label: ui.opt_ipl },
+          ]}
+        />
       </div>
-    </div>
+      <button onClick={() => onSave(v)} disabled={v === (type ?? '')} className="nex-btn-primary">{ui.btn_save}</button>
+    </Row>
   );
 }
 
@@ -666,33 +645,33 @@ function RoomsTab({ hotel, onAdd, onEdit }: { hotel: Hotel; onAdd: () => void; o
         <button onClick={onAdd} className="nex-btn-primary">
           <FiPlus className="w-4 h-4" /> {ui.btn_add_room}
         </button>
-        <div className="text-[11px] text-nex-muted">
+        <div className="text-[13px] text-nex-muted">
           {fmtJsx(ui.rooms_total_across, {
-            count: <span className="font-mono tabular-nums text-nex-bright">{hotel.rooms.length}</span>,
-            floors: <span className="font-mono tabular-nums text-nex-bright">{floors.length}</span>,
+            count: <span className="font-mono tabular-nums text-white">{hotel.rooms.length}</span>,
+            floors: <span className="font-mono tabular-nums text-white">{floors.length}</span>,
           })}
         </div>
       </div>
 
       {floors.length === 0 && (
-        <div className="rounded-nex border border-dashed border-nex-border bg-nex-card/40 p-12 text-center">
-          <div className="text-sm text-nex-subtle">{ui.rooms_empty_title}</div>
-          <div className="text-[12px] text-nex-muted mt-1">{ui.rooms_empty_sub}</div>
+        <div className="rounded-nex border border-dashed border-nex-border-light bg-nex-surface p-12 text-center">
+          <div className="text-[14px] font-medium text-nex-subtle">{ui.rooms_empty_title}</div>
+          <div className="text-[13px] text-nex-muted mt-1">{ui.rooms_empty_sub}</div>
         </div>
       )}
 
       {floors.map((f) => {
         const rooms = grouped.get(f)!.sort((a, b) => a.room_number - b.room_number);
         return (
-          <section key={f} className="rounded-nex border border-nex-border bg-nex-card overflow-hidden shadow-card">
-            <header className="px-4 py-2.5 border-b border-nex-border bg-nex-bg/50 flex items-center justify-between">
+          <section key={f} className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden shadow-card">
+            <header className="px-4 py-3 border-b border-nex-border bg-nex-bg flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white/5 border border-nex-border font-mono text-[11px] font-bold tabular-nums text-nex-bright">
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-nex-sm bg-nex-elevated border border-nex-border-light font-mono text-[12px] font-bold tabular-nums text-white">
                   {f}
                 </span>
                 <h3 className="nex-section-header">{fmt(ui.floor_title, { floor: f })}</h3>
               </div>
-              <span className="text-[10px] text-nex-muted font-mono tabular-nums">
+              <span className="text-[12px] text-nex-muted font-mono tabular-nums">
                 {fmt(ui.rooms_count_badge, { count: rooms.length.toString().padStart(2, '0') })}
               </span>
             </header>
@@ -714,13 +693,13 @@ function RoomCell({ room, onClick }: { room: Room; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="text-left bg-nex-card hover:bg-nex-elevated transition-colors p-3.5 group"
+      className="text-left bg-nex-card hover:bg-nex-hover transition-colors p-3.5 group"
     >
       <div className="flex items-center justify-between mb-2 gap-2">
-        <span className="text-[13px] font-semibold text-nex-bright tracking-tight truncate">{room.label}</span>
-        <span className="text-[12px] text-nex-bright font-semibold font-mono tabular-nums">${room.price}</span>
+        <span className="text-[14px] font-semibold text-white tracking-tight truncate">{room.label}</span>
+        <span className="text-[13px] text-white font-semibold font-mono tabular-nums">${room.price}</span>
       </div>
-      <div className="font-mono text-[10px] text-nex-muted truncate mb-2.5">{fmtCoords(room.entry)}</div>
+      <div className="font-mono text-[11px] text-nex-muted truncate mb-2.5">{fmtCoords(room.entry)}</div>
       <div className="flex items-center gap-1.5 text-nex-dim">
         <Pip enabled={!!room.storage}  icon={<FiPackage className="w-3 h-3" />} title={ui.pip_storage} />
         <Pip enabled={!!room.clothing} icon={<FiUser    className="w-3 h-3" />} title={ui.pip_clothing} />
@@ -736,10 +715,10 @@ function Pip({ enabled, icon, title }: { enabled: boolean; icon: React.ReactNode
     <span
       title={title}
       className={[
-        'inline-flex items-center justify-center w-5 h-5 rounded-md border transition-colors',
+        'inline-flex items-center justify-center w-6 h-6 rounded-nex-sm border transition-colors',
         enabled
-          ? 'bg-white/10 text-nex-bright border-white/15'
-          : 'bg-nex-elevated text-nex-dim border-nex-border',
+          ? 'bg-nex-active text-white border-nex-border-bright'
+          : 'bg-nex-elevated text-nex-dim border-nex-border-light',
       ].join(' ')}
     >
       {icon}
@@ -770,17 +749,17 @@ function ElevatorsTab({ hotel, onAskConfirm, onAskPrompt }: {
         <button onClick={addElevator} className="nex-btn-primary">
           <FiPlus className="w-4 h-4" /> {ui.btn_add_elevator}
         </button>
-        <div className="text-[11px] text-nex-muted">
+        <div className="text-[13px] text-nex-muted">
           {fmtJsx(ui.elev_count, {
-            count: <span className="font-mono tabular-nums text-nex-bright">{hotel.elevators.length}</span>,
+            count: <span className="font-mono tabular-nums text-white">{hotel.elevators.length}</span>,
           })}
         </div>
       </div>
 
       {hotel.elevators.length === 0 && (
-        <div className="rounded-nex border border-dashed border-nex-border bg-nex-card/40 p-12 text-center">
-          <div className="text-sm text-nex-subtle">{ui.elev_empty_title}</div>
-          <div className="text-[12px] text-nex-muted mt-1">
+        <div className="rounded-nex border border-dashed border-nex-border-light bg-nex-surface p-12 text-center">
+          <div className="text-[14px] font-medium text-nex-subtle">{ui.elev_empty_title}</div>
+          <div className="text-[13px] text-nex-muted mt-1">
             {ui.elev_empty_sub}
           </div>
         </div>
@@ -821,14 +800,14 @@ function ElevatorCard({ hotel, elevator, onAskConfirm, onAskPrompt }: {
   });
 
   return (
-    <section className="rounded-nex border border-nex-border bg-nex-card overflow-hidden shadow-card">
-      <header className="px-4 py-2.5 border-b border-nex-border bg-nex-bg/50 flex items-center justify-between">
+    <section className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden shadow-card">
+      <header className="px-4 py-3 border-b border-nex-border bg-nex-bg flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white/5 border border-nex-border text-nex-bright">
-            <FiArrowUp className="w-3 h-3" />
+          <span className="inline-flex items-center justify-center w-7 h-7 rounded-nex-sm bg-nex-elevated border border-nex-border-light text-white">
+            <FiArrowUp className="w-3.5 h-3.5" />
           </span>
-          <h3 className="text-[12px] font-semibold text-nex-bright tracking-tight">{elevator.name}</h3>
-          <span className="text-[10px] text-nex-muted font-mono tabular-nums">
+          <h3 className="text-[13px] font-semibold text-white tracking-tight">{elevator.name}</h3>
+          <span className="text-[12px] text-nex-muted font-mono tabular-nums">
             {fmt(ui.elev_stops_count, { count: elevator.stops.length.toString().padStart(2, '0') })}
           </span>
         </div>
@@ -844,7 +823,7 @@ function ElevatorCard({ hotel, elevator, onAskConfirm, onAskPrompt }: {
 
       <div className="divide-y divide-nex-border">
         {elevator.stops.length === 0 && (
-          <div className="px-4 py-6 text-center text-[12px] text-nex-muted italic">
+          <div className="px-4 py-6 text-center text-[13px] text-nex-muted italic">
             {ui.stops_empty}
           </div>
         )}
@@ -853,9 +832,9 @@ function ElevatorCard({ hotel, elevator, onAskConfirm, onAskPrompt }: {
         ))}
       </div>
 
-      <footer className="px-4 py-2.5 border-t border-nex-border bg-nex-bg/30">
-        <button onClick={addStop} className="nex-btn w-full text-[12px]">
-          <FiPlus className="w-3.5 h-3.5" /> {ui.btn_add_stop_full}
+      <footer className="px-4 py-3 border-t border-nex-border bg-nex-bg">
+        <button onClick={addStop} className="nex-btn w-full">
+          <FiPlus className="w-4 h-4" /> {ui.btn_add_stop_full}
         </button>
       </footer>
     </section>
@@ -886,11 +865,11 @@ function StopRow({ hotel, elevator, stop, onAskConfirm, onAskPrompt }: {
   );
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.02]">
-      <span className="font-mono text-[10px] text-nex-dim tabular-nums w-6 text-right">{stop.sort_order}</span>
+    <div className="flex items-center gap-3 px-4 py-2.5 min-h-[54px] hover:bg-nex-hover transition-colors">
+      <span className="font-mono text-[11px] text-nex-dim tabular-nums w-6 text-right">{stop.sort_order}</span>
       <div className="flex-1 min-w-0">
-        <div className="text-[13px] font-medium text-nex-bright tracking-tight truncate">{stop.label}</div>
-        <div className="font-mono text-[10px] text-nex-muted truncate">
+        <div className="text-[14px] font-medium text-white tracking-tight truncate">{stop.label}</div>
+        <div className="font-mono text-[11px] text-nex-muted truncate">
           {fmtCoords(stop.coords)}
         </div>
       </div>

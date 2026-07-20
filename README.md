@@ -1,4 +1,4 @@
-# nex_hotels
+# nexdev_hotels
 
 A complete, framework-agnostic hotel system for FiveM. Players walk up to a
 front-desk ped, rent a room for a configurable number of days, get a personal
@@ -74,10 +74,10 @@ sync to every connected player.
 
 ### 1. Drop in resources
 
-Place `nex_hotels` anywhere under `resources/`. We recommend a category folder:
+Place `nexdev_hotels` anywhere under `resources/`. We recommend a category folder:
 
 ```
-resources/[nex]/nex_hotels/
+resources/[nex]/nexdev_hotels/
 ```
 
 ### 2. Add to `server.cfg`
@@ -90,12 +90,12 @@ ensure ox_lib
 ensure ox_inventory
 ensure ox_target          # optional — only if you set Config.Interact = 'target'
 ensure qbx_core           # or qb-core, es_extended, ox_core
-ensure nex_hotels
+ensure nexdev_hotels
 ```
 
 ### 3. Configure `config.lua`
 
-Open `nex_hotels/config.lua` and set at minimum:
+Open `nexdev_hotels/config.lua` and set at minimum:
 
 - `Config.Framework` — `'qbox'` / `'qbcore'` / `'esx'` / `'ox'`
 - `Config.AdminGroups` — Ace groups allowed to run `/hoteladmin` (default `{ 'admin' }`)
@@ -115,22 +115,22 @@ Everything else has sensible defaults.
 Start the resource. Watch your server console:
 
 ```
-[nex_hotels] Boot: installing schema…
-[nex_hotels] ┌──────────────────────────────────────────────────────────┐
-[nex_hotels] │  DATABASE SCHEMA CHECK                                     │
-[nex_hotels] └──────────────────────────────────────────────────────────┘
-[nex_hotels]  [ OK ] nex_hotels                 23/23 columns
-[nex_hotels]  [ OK ] nex_hotel_rooms            29/29 columns
-[nex_hotels]  [ OK ] nex_hotel_elevators         3/3  columns
-[nex_hotels]  [ OK ] nex_hotel_elevator_stops    8/8  columns
-[nex_hotels]  [ OK ] nex_hotel_rentals           5/5  columns
-[nex_hotels]  [ OK ] nex_hotel_room_keys         6/6  columns
-[nex_hotels]  Result: PASS — every table and column is present.
-[nex_hotels] Boot: loading hotels from DB…
-[nex_hotels] Boot: DB is empty.
-[nex_hotels]   - To seed bundled MLOs/IPLs: run a file from the imports/ folder against your DB, OR
-[nex_hotels]   - Use /hoteladmin in-game to create hotels manually.
-[nex_hotels] Boot: complete. Initial sync broadcast.
+[nexdev_hotels] Boot: installing schema…
+[nexdev_hotels] ┌──────────────────────────────────────────────────────────┐
+[nexdev_hotels] │  DATABASE SCHEMA CHECK                                     │
+[nexdev_hotels] └──────────────────────────────────────────────────────────┘
+[nexdev_hotels]  [ OK ] nexdev_hotels                 23/23 columns
+[nexdev_hotels]  [ OK ] nexdev_hotel_rooms            29/29 columns
+[nexdev_hotels]  [ OK ] nexdev_hotel_elevators         3/3  columns
+[nexdev_hotels]  [ OK ] nexdev_hotel_elevator_stops    8/8  columns
+[nexdev_hotels]  [ OK ] nexdev_hotel_rentals           5/5  columns
+[nexdev_hotels]  [ OK ] nexdev_hotel_room_keys         6/6  columns
+[nexdev_hotels]  Result: PASS — every table and column is present.
+[nexdev_hotels] Boot: loading hotels from DB…
+[nexdev_hotels] Boot: DB is empty.
+[nexdev_hotels]   - To seed bundled MLOs/IPLs: run a file from the imports/ folder against your DB, OR
+[nexdev_hotels]   - Use /hoteladmin in-game to create hotels manually.
+[nexdev_hotels] Boot: complete. Initial sync broadcast.
 ```
 
 The tables are **auto-injected on first boot** — no manual SQL needed. On every
@@ -143,7 +143,7 @@ can re-run it live with `/hotelschemacheck` (no restart needed).
 **Option A — bundled imports** (fastest if you own one of the supported MLOs):
 
 ```bash
-mysql -u <user> -p <db> < resources/[nex]/nex_hotels/imports/01_opium_nights_hotel.sql
+mysql -u <user> -p <db> < resources/[nex]/nexdev_hotels/imports/01_opium_nights_hotel.sql
 ```
 
 See [`imports/README.md`](imports/README.md) for the full list and prerequisites.
@@ -286,10 +286,10 @@ active) to highlight the prop and the name auto-fills.
 **"Money is being charged but the rental doesn't activate"**
 
 Almost always a framework misconfiguration. Make sure `Config.Framework`
-matches your actual core resource and that `nex_hotels` starts **after** the
+matches your actual core resource and that `nexdev_hotels` starts **after** the
 core resource in `server.cfg`.
 
-**"`Table 'xxx.nex_hotels' doesn't exist`" / "Unknown column" on boot**
+**"`Table 'xxx.nexdev_hotels' doesn't exist`" / "Unknown column" on boot**
 
 The schema check repairs this automatically — it creates any missing table or
 column on startup. If you still see it, your DB user may lack `CREATE`/`ALTER`
@@ -301,7 +301,7 @@ read the per-table report in the server console.
 
 The hotel already exists. The import files use `ON DUPLICATE KEY UPDATE` so
 this should be safe — but only if you're running a recent MySQL/MariaDB
-version. Update your DB engine, or `DELETE FROM nex_hotels WHERE name = 'X'`
+version. Update your DB engine, or `DELETE FROM nexdev_hotels WHERE name = 'X'`
 and re-import.
 
 **"Recovery locker is empty even though I had stuff in the room"**
@@ -319,7 +319,7 @@ Open a support ticket in the store you purchased from with:
 - Your `Config.Framework` value
 - Your FiveM artifact build number
 - Whether the issue is on a fresh install or after a config change
-- Server console output around the time of the issue (the `[nex_hotels]` lines)
+- Server console output around the time of the issue (the `[nexdev_hotels]` lines)
 
 ---
 

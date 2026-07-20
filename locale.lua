@@ -28,7 +28,7 @@ local requested = (Config and Config.Locale) or 'en'
 active = loadLocale(requested)
 if not active then
     if requested ~= 'en' then
-        print(("^3[nex_hotels]^7 Locale '%s' not found in locales/ — falling back to 'en'.^0"):format(tostring(requested)))
+        print(("^3[nexdev_hotels]^7 Locale '%s' not found in locales/ — falling back to 'en'.^0"):format(tostring(requested)))
     end
     active = fallback
 end

@@ -11,7 +11,7 @@ export async function fetchNui<T = unknown>(eventName: string, data?: unknown): 
   }
   const resourceName = (window as any).GetParentResourceName
     ? (window as any).GetParentResourceName()
-    : 'nex_hotels';
+    : 'nexdev_hotels';
 
   const resp = await nativeFetch(`https://${resourceName}/${eventName}`, {
     method: 'POST',

@@ -14,8 +14,9 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { PromptModal } from './components/PromptModal';
 import { RentScreen } from './components/RentScreen';
 import { DoorPrompt } from './components/DoorPrompt';
-import { Aurora } from './components/Aurora';
 import { useLocales, fmt, fmtJsx } from './providers/LocaleProvider';
+import { useEscapeClose } from './utils/escape';
+import { useModalDepth } from './utils/layers';
 
 // Server-pushed config: feature flags + the theme accent color.
 type ConfigPayload = {
@@ -205,17 +206,19 @@ export default function App() {
   });
   useNuiEvent<void>('closeRent', () => setRentState(null));
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') void close(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-
   const close = async () => {
     setOpen(false);
     await fetchNui('close');
   };
+
+  // Esc closes the panel — but only when no dialog is stacked above it (each
+  // dialog registers its own handler on the same stack, topmost wins) and the
+  // in-world picker isn't running.
+  useEscapeClose(open && !pickerKind, () => { void close(); });
+
+  // Only the topmost layer stays visible: while any dialog is open the panel
+  // behind it steps aside completely and returns when the dialog closes.
+  const modalDepth = useModalDepth();
 
   const selected = hotels.find((h) => h.id === selectedId) ?? null;
   const editingRoom = selected?.rooms.find((r) => r.id === editingRoomId) ?? null;
@@ -313,16 +316,18 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
           >
-            {/* Living aurora backdrop */}
-            <Aurora />
-
-            {/* Panel — large faux-glass surface with an animated edge-light */}
+            {/* Panel — solid surface; steps aside while a dialog is open on top */}
             <motion.div
-              className="nex-glass nex-edge-light relative w-[min(1320px,93vw)] h-[min(810px,90vh)] flex rounded-[22px] overflow-hidden"
+              className="nex-glass relative w-[min(1320px,calc(93vw/var(--ui-scale)))] h-[min(810px,calc(90vh/var(--ui-scale)))] flex rounded-[12px] overflow-hidden"
               initial={{ opacity: 0, scale: 0.96, y: 14 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
+              animate={{
+                opacity: modalDepth > 0 ? 0 : 1,
+                scale: modalDepth > 0 ? 0.98 : 1,
+                y: 0,
+              }}
               exit={{ opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.18, ease: 'easeIn' } }}
-              transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.9 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              style={{ pointerEvents: modalDepth > 0 ? 'none' : 'auto' }}
             >
               <Sidebar
                 hotels={hotels}
@@ -333,7 +338,7 @@ export default function App() {
                 mode={mode}
               />
 
-              <div className="flex-1 overflow-hidden bg-nex-surface/40">
+              <div className="flex-1 overflow-hidden bg-nex-surface">
                 {selected ? (
                   <HotelDetail
                     hotel={selected}
@@ -428,12 +433,12 @@ function PickerHUD() {
   const { ui } = useLocales();
   return (
     <div className="fixed inset-0 z-[80] pointer-events-none flex items-end justify-center pb-12 animate-fade-in">
-      <div className="px-5 py-3 rounded-nex-lg bg-black/85 border border-white/15 shadow-modal text-[12px] text-nex-bright flex items-center gap-3">
-        <span className="inline-flex w-2 h-2 rounded-full bg-white animate-glow-pulse" />
+      <div className="px-5 py-3 rounded-nex-lg bg-nex-surface border border-nex-border shadow-modal text-[12px] text-nex-bright flex items-center gap-3">
+        <span className="inline-flex w-2 h-2 rounded-full bg-white animate-pulse" />
         <span>
           {fmtJsx(ui.picker_hud, {
-            click: <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded whitespace-nowrap">{ui.picker_click}</span>,
-            cancel: <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded">⌫</span>,
+            click: <span className="font-mono bg-nex-card border border-nex-border-light px-1.5 py-0.5 rounded whitespace-nowrap">{ui.picker_click}</span>,
+            cancel: <span className="font-mono bg-nex-card border border-nex-border-light px-1.5 py-0.5 rounded">⌫</span>,
           })}
         </span>
       </div>
@@ -446,11 +451,11 @@ function EmptyState({ mode }: { mode: PanelMode }) {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="text-center max-w-xs">
-        <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-accent flex items-center justify-center text-2xl shadow-glow-accent mb-5 animate-glow-pulse">
+        <div className="mx-auto w-16 h-16 rounded-nex-lg bg-nex-card border border-nex-border-light flex items-center justify-center text-2xl mb-5">
           🏨
         </div>
-        <h3 className="text-base font-semibold text-nex-bright">{ui.mgmt_select_hotel}</h3>
-        <p className="text-xs text-nex-muted mt-1.5 leading-relaxed">
+        <h3 className="text-[17px] font-bold text-white">{ui.mgmt_select_hotel}</h3>
+        <p className="text-[13px] text-nex-muted mt-1.5 leading-relaxed">
           {mode === 'owner' ? ui.mgmt_select_hotel_owner : ui.mgmt_select_hotel_admin}
         </p>
       </div>

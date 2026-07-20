@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════
--- nex_hotels — V Hotel import
+-- nexdev_hotels — V Hotel import
 -- ═══════════════════════════════════════════════════════════════
 -- MLO-based hotel. Requires the V Hotel MLO add-on (a.k.a.
 -- "Vinewood V Hotel") to be installed and streamed by your server.
@@ -19,7 +19,7 @@
 -- interior_type = 'mlo'; no IPL loading table needed → interior_loading = NULL
 -- Exit coords mirror entrance (no separate exit point).
 
-INSERT INTO `nex_hotels` (name, description, image, room_description, room_image,
+INSERT INTO `nexdev_hotels` (name, description, image, room_description, room_image,
     blip, entrance_x, entrance_y, entrance_z, entrance_h, exit_x, exit_y, exit_z, exit_h,
     retail_price, ped, interior_type, interior_loading)
 VALUES ('V Hotel',
@@ -52,7 +52,7 @@ ON DUPLICATE KEY UPDATE
 -- ---------------------------------------------------------------
 -- Capture hotel id for the rooms insert
 -- ---------------------------------------------------------------
-SET @hotel_id := (SELECT id FROM `nex_hotels` WHERE name = 'V Hotel');
+SET @hotel_id := (SELECT id FROM `nexdev_hotels` WHERE name = 'V Hotel');
 
 -- ---------------------------------------------------------------
 -- Rooms (Floor 1 — 3 rooms total)
@@ -61,7 +61,7 @@ SET @hotel_id := (SELECT id FROM `nex_hotels` WHERE name = 'V Hotel');
 -- Room 2: standard suite, single door  ('johanni_vhotel_asset_door01')
 -- Room 3: penthouse-style, double door (array of two door names)
 
-INSERT INTO `nex_hotel_rooms` (hotel_id, floor_number, room_number, label, price, unlock_price,
+INSERT INTO `nexdev_hotel_rooms` (hotel_id, floor_number, room_number, label, price, unlock_price,
     entry_x, entry_y, entry_z, entry_h,
     interior_x, interior_y, interior_z, interior_h, `range`, door_object,
     storage_x, storage_y, storage_z,

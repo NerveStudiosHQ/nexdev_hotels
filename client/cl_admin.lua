@@ -17,17 +17,17 @@ local function getPlayerCoords()
     return { x = c.x, y = c.y, z = c.z, heading = GetEntityHeading(ped) }
 end
 
--- Snapshot is owned + kept fresh by cl_main.lua via _G.__nex_hotels_snapshot.
+-- Snapshot is owned + kept fresh by cl_main.lua via _G.__nexdev_hotels_snapshot.
 -- In owner mode we substitute the server-filtered list so the sidebar never
 -- shows hotels the player can't manage.
 local function snapshot()
     if nuiMode == 'owner' and ownerSnapshot then return ownerSnapshot end
-    return _G.__nex_hotels_snapshot or {}
+    return _G.__nexdev_hotels_snapshot or {}
 end
 
 -- Server-pushed feature flags (e.g. hotelOwnership). Cached so admin reopens use it.
 local clientConfig = {}
-RegisterNetEvent('nex_hotels:client:config', function(c)
+RegisterNetEvent('nexdev_hotels:client:config', function(c)
     clientConfig = c or {}
     if nuiOpen then
         SendNUIMessage({ action = 'config', data = clientConfig })
@@ -54,25 +54,25 @@ local function closeNui()
 end
 
 -- Server tells us to open the admin panel.
-RegisterNetEvent('nex_hotels:client:openAdmin', function(data)
-    _G.__nex_hotels_snapshot = data or {}
+RegisterNetEvent('nexdev_hotels:client:openAdmin', function(data)
+    _G.__nexdev_hotels_snapshot = data or {}
     nuiMode = 'admin'
     ownerSnapshot = nil
     openNui()
 end)
 
 -- Server tells us to open the owner panel with a pre-filtered hotel list.
-RegisterNetEvent('nex_hotels:client:openOwner', function(data)
+RegisterNetEvent('nexdev_hotels:client:openOwner', function(data)
     nuiMode = 'owner'
     ownerSnapshot = data or {}
     openNui()
 end)
 
 -- Push fresh data into the UI when the server broadcasts a sync while admin is open.
--- IMPORTANT: read from the `data` arg, NOT from `_G.__nex_hotels_snapshot`. Because
+-- IMPORTANT: read from the `data` arg, NOT from `_G.__nexdev_hotels_snapshot`. Because
 -- cl_admin.lua loads alphabetically BEFORE cl_main.lua, our handler runs first —
 -- the global hasn't been updated yet at this point. Using `data` always gets fresh.
-AddEventHandler('nex_hotels:client:sync', function(data)
+AddEventHandler('nexdev_hotels:client:sync', function(data)
     if not nuiOpen then return end
     if nuiMode == 'owner' then
         -- In owner mode, the initial open carries a server-filtered list. On
@@ -101,7 +101,7 @@ end)
 
 RegisterNUICallback('createHotel', function(data, cb)
     local entrance = getPlayerCoords()
-    TriggerServerEvent('nex_hotels:server:admin:createHotel', {
+    TriggerServerEvent('nexdev_hotels:server:admin:createHotel', {
         name = data.name,
         entrance = entrance,
         exit = entrance,
@@ -142,17 +142,17 @@ RegisterNUICallback('updateHotel', function(data, cb)
         end
     end
 
-    TriggerServerEvent('nex_hotels:server:admin:updateHotel', data.id, patch)
+    TriggerServerEvent('nexdev_hotels:server:admin:updateHotel', data.id, patch)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('deleteHotel', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:deleteHotel', data.id)
+    TriggerServerEvent('nexdev_hotels:server:admin:deleteHotel', data.id)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('createRoom', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:createRoom', data.hotelId, {
+    TriggerServerEvent('nexdev_hotels:server:admin:createRoom', data.hotelId, {
         label        = data.label,
         price        = data.price,
         floor_number = data.floor_number,
@@ -185,32 +185,32 @@ RegisterNUICallback('updateRoom', function(data, cb)
     if data.door_object ~= nil and type(data.door_object) == 'table' then
         patch.door_object = data.door_object
     end
-    TriggerServerEvent('nex_hotels:server:admin:updateRoom', data.hotelId, data.roomId, patch)
+    TriggerServerEvent('nexdev_hotels:server:admin:updateRoom', data.hotelId, data.roomId, patch)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('deleteRoom', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:deleteRoom', data.hotelId, data.roomId)
+    TriggerServerEvent('nexdev_hotels:server:admin:deleteRoom', data.hotelId, data.roomId)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('createElevator', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:createElevator', data.hotelId, data.name)
+    TriggerServerEvent('nexdev_hotels:server:admin:createElevator', data.hotelId, data.name)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('updateElevator', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:updateElevator', data.hotelId, data.elevatorId, data.name)
+    TriggerServerEvent('nexdev_hotels:server:admin:updateElevator', data.hotelId, data.elevatorId, data.name)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('deleteElevator', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:deleteElevator', data.hotelId, data.elevatorId)
+    TriggerServerEvent('nexdev_hotels:server:admin:deleteElevator', data.hotelId, data.elevatorId)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('createStop', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:createStop', data.hotelId, data.elevatorId, {
+    TriggerServerEvent('nexdev_hotels:server:admin:createStop', data.hotelId, data.elevatorId, {
         label = data.label,
         coords = getPlayerCoords(),
         sort_order = data.sort_order,
@@ -223,12 +223,12 @@ RegisterNUICallback('updateStop', function(data, cb)
     if data.label ~= nil then patch.label = data.label end
     if data.sort_order ~= nil then patch.sort_order = data.sort_order end
     if data.set_coords then patch.coords = getPlayerCoords() end
-    TriggerServerEvent('nex_hotels:server:admin:updateStop', data.hotelId, data.elevatorId, data.stopId, patch)
+    TriggerServerEvent('nexdev_hotels:server:admin:updateStop', data.hotelId, data.elevatorId, data.stopId, patch)
     cb({ ok = true })
 end)
 
 RegisterNUICallback('deleteStop', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:deleteStop', data.hotelId, data.elevatorId, data.stopId)
+    TriggerServerEvent('nexdev_hotels:server:admin:deleteStop', data.hotelId, data.elevatorId, data.stopId)
     cb({ ok = true })
 end)
 
@@ -420,17 +420,17 @@ end)
 -- ─── Ownership (admin-only NUI callbacks) ───────────────────
 
 RegisterNUICallback('setHotelJob', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:setHotelJob', data.id, data.job_name or '')
+    TriggerServerEvent('nexdev_hotels:server:admin:setHotelJob', data.id, data.job_name or '')
     cb({ ok = true })
 end)
 
 RegisterNUICallback('assignOwner', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:assignOwner', data.id, tonumber(data.targetSource))
+    TriggerServerEvent('nexdev_hotels:server:admin:assignOwner', data.id, tonumber(data.targetSource))
     cb({ ok = true })
 end)
 
 RegisterNUICallback('clearOwner', function(data, cb)
-    TriggerServerEvent('nex_hotels:server:admin:clearOwner', data.id)
+    TriggerServerEvent('nexdev_hotels:server:admin:clearOwner', data.id)
     cb({ ok = true })
 end)
 

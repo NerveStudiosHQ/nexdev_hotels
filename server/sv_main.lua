@@ -109,7 +109,7 @@ local function attachKey(holderIdentifier, hotelId, roomId, ownerIdentifier, hol
         expiresAt = ownerRoom and ownerRoom.expiresAt or nil,
     }
     if source then
-        TriggerClientEvent('nex_hotels:client:setKey', source, hotelId, roomId,
+        TriggerClientEvent('nexdev_hotels:client:setKey', source, hotelId, roomId,
             identifierKeys[holderIdentifier][hotelId][roomId].expiresAt)
     end
 end
@@ -131,8 +131,8 @@ local function detachKey(holderIdentifier, hotelId, roomId, notify)
         local hotel = GetHotel(hotelId)
         local room = GetRoom(hotelId, roomId)
         local out = room and room.entry or (hotel and (hotel.exit or hotel.entrance)) or nil
-        TriggerClientEvent('nex_hotels:client:clearKey', src, hotelId, roomId, out)
-        if notify then TriggerClientEvent('nex_hotels:client:notify', src, notify, 'warning') end
+        TriggerClientEvent('nexdev_hotels:client:clearKey', src, hotelId, roomId, out)
+        if notify then TriggerClientEvent('nexdev_hotels:client:notify', src, notify, 'warning') end
     end
 end
 
@@ -161,7 +161,7 @@ local function buildDoorLocks()
 end
 
 local function broadcastDoorLocks()
-    TriggerClientEvent('nex_hotels:client:doorLocks', -1, buildDoorLocks())
+    TriggerClientEvent('nexdev_hotels:client:doorLocks', -1, buildDoorLocks())
 end
 
 local function setLockState(hotelId, roomId, locked)
@@ -190,11 +190,11 @@ local clientConfig
 CreateThread(function()
     Wait(15000)
     if not ServerReady then
-        print('[nex_hotels][WARN] storageReady never fired within 15s — forcing ServerReady=true.')
+        print('[nexdev_hotels][WARN] storageReady never fired within 15s — forcing ServerReady=true.')
         ServerReady = true
         for src in pairs(pendingSyncQueue) do
             if GetPlayerName(src) then
-                TriggerClientEvent('nex_hotels:client:sync', src, SnapshotForClient and SnapshotForClient() or {})
+                TriggerClientEvent('nexdev_hotels:client:sync', src, SnapshotForClient and SnapshotForClient() or {})
             end
         end
         pendingSyncQueue = {}
@@ -238,7 +238,7 @@ local function isRoomRented(hotelId, roomId)
 end
 
 local function broadcastSync()
-    TriggerClientEvent('nex_hotels:client:sync', -1, SnapshotForClient())
+    TriggerClientEvent('nexdev_hotels:client:sync', -1, SnapshotForClient())
 end
 
 local function buildOccupancy()
@@ -258,7 +258,7 @@ local function buildOccupancy()
 end
 
 local function broadcastOccupancy()
-    TriggerClientEvent('nex_hotels:client:occupancy', -1, buildOccupancy())
+    TriggerClientEvent('nexdev_hotels:client:occupancy', -1, buildOccupancy())
 end
 
 -- ─── ox_inventory stash registration ─────────────────────────
@@ -280,7 +280,7 @@ end
 local registeredRecovery = {}  -- [identifier] = true
 
 local function recoveryStashId(identifier)
-    return ('nex_hotel_recovery_%s'):format(identifier)
+    return ('nexdev_hotel_recovery_%s'):format(identifier)
 end
 
 local function registerRecoveryStash(identifier)
@@ -344,7 +344,7 @@ local function registerRecoveryTakeOnlyHook()
             local to = payload.toInventory
             -- Block only when the destination is a recovery locker AND the item is
             -- coming from elsewhere (a deposit). Same-locker reshuffles pass through.
-            if type(to) == 'string' and to:find('^nex_hotel_recovery_') and to ~= payload.fromInventory then
+            if type(to) == 'string' and to:find('^nexdev_hotel_recovery_') and to ~= payload.fromInventory then
                 return false  -- cancel the move; the item snaps back to its origin
             end
         end)
@@ -390,7 +390,7 @@ local function registerRoomStashes(hotel, room)
     end
 end
 
-AddEventHandler('nex_hotels:server:storageReady', function()
+AddEventHandler('nexdev_hotels:server:storageReady', function()
     -- Stash registration — wrapped, ox_inventory might not be up yet
     pcall(function()
         for _, hotel in pairs(GetHotels()) do
@@ -402,9 +402,9 @@ AddEventHandler('nex_hotels:server:storageReady', function()
 
     -- Restore persistent rentals from DB — wrapped, defensive
     pcall(function()
-        MySQL.update.await('DELETE FROM nex_hotel_rentals WHERE expires_at IS NOT NULL AND expires_at < NOW()')
+        MySQL.update.await('DELETE FROM nexdev_hotel_rentals WHERE expires_at IS NOT NULL AND expires_at < NOW()')
         local rows = MySQL.query.await(
-            'SELECT hotel_id, room_id, owner_identifier, UNIX_TIMESTAMP(expires_at) AS expires_unix FROM nex_hotel_rentals'
+            'SELECT hotel_id, room_id, owner_identifier, UNIX_TIMESTAMP(expires_at) AS expires_unix FROM nexdev_hotel_rentals'
         ) or {}
         for _, row in ipairs(rows) do
             rentals[row.hotel_id] = rentals[row.hotel_id] or {}
@@ -419,8 +419,8 @@ AddEventHandler('nex_hotels:server:storageReady', function()
         local keyRows = MySQL.query.await([[
             SELECT k.hotel_id, k.room_id, k.holder_identifier, k.holder_name, k.granted_by,
                    r.owner_identifier, UNIX_TIMESTAMP(r.expires_at) AS expires_unix
-            FROM nex_hotel_room_keys k
-            INNER JOIN nex_hotel_rentals r ON r.hotel_id = k.hotel_id AND r.room_id = k.room_id
+            FROM nexdev_hotel_room_keys k
+            INNER JOIN nexdev_hotel_rentals r ON r.hotel_id = k.hotel_id AND r.room_id = k.room_id
         ]]) or {}
         for _, row in ipairs(keyRows) do
             attachKey(row.holder_identifier, row.hotel_id, row.room_id, row.owner_identifier,
@@ -431,12 +431,12 @@ AddEventHandler('nex_hotels:server:storageReady', function()
                     row.expires_unix and math.floor(row.expires_unix) or nil
             end
         end
-        print(('[nex_hotels] Restored %d active rental(s) from database.'):format(#rows))
+        print(('[nexdev_hotels] Restored %d active rental(s) from database.'):format(#rows))
     end)
 
     -- ALWAYS flip the gate — even if something above failed, players are unblocked.
     ServerReady = true
-    print('[nex_hotels] Server is READY. Draining queued sync requests…')
+    print('[nexdev_hotels] Server is READY. Draining queued sync requests…')
 
     pcall(broadcastOccupancy)
 
@@ -444,10 +444,10 @@ AddEventHandler('nex_hotels:server:storageReady', function()
     local drained = 0
     for src in pairs(pendingSyncQueue) do
         if GetPlayerName(src) then
-            TriggerClientEvent('nex_hotels:client:sync', src, SnapshotForClient())
-            TriggerClientEvent('nex_hotels:client:occupancy', src, buildOccupancy())
-            TriggerClientEvent('nex_hotels:client:doorLocks', src, buildDoorLocks())
-            TriggerClientEvent('nex_hotels:client:config', src, clientConfig())
+            TriggerClientEvent('nexdev_hotels:client:sync', src, SnapshotForClient())
+            TriggerClientEvent('nexdev_hotels:client:occupancy', src, buildOccupancy())
+            TriggerClientEvent('nexdev_hotels:client:doorLocks', src, buildDoorLocks())
+            TriggerClientEvent('nexdev_hotels:client:config', src, clientConfig())
             -- Use the retry helper so we don't lose the rental if the character
             -- isn't loaded yet on first server boot.
             tryAttachRental(src)
@@ -455,7 +455,7 @@ AddEventHandler('nex_hotels:server:storageReady', function()
         end
     end
     pendingSyncQueue = {}
-    print(('[nex_hotels] Drained %d queued client(s).'):format(drained))
+    print(('[nexdev_hotels] Drained %d queued client(s).'):format(drained))
 end)
 
 -- ─── Background eviction sweep ─────────────────────────────
@@ -472,7 +472,7 @@ end
 local function evictRental(identifier, hotelId, roomId, reason)
     -- DB — only THIS room, not every room this player holds at the hotel.
     MySQL.update.await(
-        'DELETE FROM nex_hotel_rentals WHERE owner_identifier = ? AND hotel_id = ? AND room_id = ?',
+        'DELETE FROM nexdev_hotel_rentals WHERE owner_identifier = ? AND hotel_id = ? AND room_id = ?',
         { identifier, hotelId, roomId }
     )
     -- Online player session — resolve first so the cache cleanup also clears their session copy.
@@ -487,10 +487,10 @@ local function evictRental(identifier, hotelId, roomId, reason)
         local hotel = GetHotel(hotelId)
         local out = hotel and hotel.exit
         if not out or (out.x == 0 and out.y == 0 and out.z == 0) then out = hotel and hotel.entrance or nil end
-        TriggerClientEvent('nex_hotels:client:clearRental', src, hotelId, roomId, out)
-        TriggerClientEvent('nex_hotels:client:notify', src, reason or L('notify.rental_expired'), 'warning')
+        TriggerClientEvent('nexdev_hotels:client:clearRental', src, hotelId, roomId, out)
+        TriggerClientEvent('nexdev_hotels:client:notify', src, reason or L('notify.rental_expired'), 'warning')
     end
-    print(('[nex_hotels] Evicted rental %s from hotel %d room %d (%s)'):format(identifier, hotelId, roomId, reason or 'expired'))
+    print(('[nexdev_hotels] Evicted rental %s from hotel %d room %d (%s)'):format(identifier, hotelId, roomId, reason or 'expired'))
 end
 
 CreateThread(function()
@@ -530,7 +530,7 @@ tryAttachRental = function(source, attempt)
     local identifier = BridgeServer.GetIdentifier(source)
     if identifier then
         playerRental[source] = nil  -- start clean each time character loads
-        TriggerClientEvent('nex_hotels:client:clearAllKeys', source)
+        TriggerClientEvent('nexdev_hotels:client:clearAllKeys', source)
         local mine = identifierRental[identifier]
         if mine then
             playerRental[source] = {}
@@ -539,19 +539,19 @@ tryAttachRental = function(source, attempt)
                 playerRental[source][hotelId] = {}
                 for roomId, r in pairs(roomMap) do
                     playerRental[source][hotelId][roomId] = { roomId = roomId, expiresAt = r.expiresAt }
-                    TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, roomId, r.expiresAt)
+                    TriggerClientEvent('nexdev_hotels:client:setRental', source, hotelId, roomId, r.expiresAt)
                     count = count + 1
                 end
             end
             if count > 0 then
-                print(('[nex_hotels] Restored %d rental(s) for source %d (%s) on attempt %d'):format(count, source, identifier, attempt))
+                print(('[nexdev_hotels] Restored %d rental(s) for source %d (%s) on attempt %d'):format(count, source, identifier, attempt))
             end
         end
         local keys = identifierKeys[identifier]
         if keys then
             for hotelId, roomMap in pairs(keys) do
                 for roomId, k in pairs(roomMap) do
-                    TriggerClientEvent('nex_hotels:client:setKey', source, hotelId, roomId, k.expiresAt)
+                    TriggerClientEvent('nexdev_hotels:client:setKey', source, hotelId, roomId, k.expiresAt)
                 end
             end
         end
@@ -566,7 +566,7 @@ tryAttachRental = function(source, attempt)
         -- (esx:playerLoaded / QBCore:Server:OnPlayerLoaded / …) attaches the rental
         -- once the character actually loads. This only means the requestSync poll
         -- chain expired first (player sat on the load/character screen > 30s).
-        print(('[nex_hotels] No character loaded for source %d after %d attempts — leaving attach to the playerLoaded handler.')
+        print(('[nexdev_hotels] No character loaded for source %d after %d attempts — leaving attach to the playerLoaded handler.')
             :format(source, attempt))
     end
 end
@@ -584,7 +584,7 @@ clientConfig = function()
     }
 end
 
-RegisterNetEvent('nex_hotels:server:requestSync', function()
+RegisterNetEvent('nexdev_hotels:server:requestSync', function()
     local source = source
 
     -- If a client requests sync before storage is ready, queue them and they'll
@@ -594,10 +594,10 @@ RegisterNetEvent('nex_hotels:server:requestSync', function()
         return
     end
 
-    TriggerClientEvent('nex_hotels:client:sync', source, SnapshotForClient())
-    TriggerClientEvent('nex_hotels:client:occupancy', source, buildOccupancy())
-    TriggerClientEvent('nex_hotels:client:doorLocks', source, buildDoorLocks())
-    TriggerClientEvent('nex_hotels:client:config', source, clientConfig())
+    TriggerClientEvent('nexdev_hotels:client:sync', source, SnapshotForClient())
+    TriggerClientEvent('nexdev_hotels:client:occupancy', source, buildOccupancy())
+    TriggerClientEvent('nexdev_hotels:client:doorLocks', source, buildDoorLocks())
+    TriggerClientEvent('nexdev_hotels:client:config', source, clientConfig())
 
     -- Look up rental by citizenid. If the character isn't loaded yet (which is
     -- the normal case on first connect, before multichar selection), this will
@@ -605,7 +605,7 @@ RegisterNetEvent('nex_hotels:server:requestSync', function()
     tryAttachRental(source)
 end)
 
-RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
+RegisterNetEvent('nexdev_hotels:server:rent', function(hotelId, roomId, days)
     local source = source
     local hotel = GetHotel(hotelId); if not hotel then return end
     local room  = GetRoom(hotelId, roomId); if not room then return end
@@ -615,14 +615,14 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
 
     local identifier = BridgeServer.GetIdentifier(source)
     if not identifier then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.no_account'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.no_account'), 'error')
         return
     end
 
     -- Per-hotel cap. PerHotel = 1 keeps the classic "one room per hotel" rule.
     local perHotel = Config.RentLimits.PerHotel
     if countRoomsAtHotel(identifier, hotelId) >= perHotel then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             perHotel <= 1 and L('notify.room_limit_hotel_one')
                           or L('notify.room_limit_hotel', perHotel),
             'error')
@@ -631,12 +631,12 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
     -- Global cap across all hotels. 0 = unlimited.
     local totalCap = Config.RentLimits.Total
     if totalCap > 0 and countRoomsTotal(identifier) >= totalCap then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             L('notify.room_limit_total', totalCap), 'error')
         return
     end
     if isRoomRented(hotelId, roomId) then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.room_taken'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.room_taken'), 'error')
         return
     end
 
@@ -657,7 +657,7 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
 
     if not BridgeServer.ChargePlayer(source, total) then
         rollbackReservation()
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             L('notify.not_enough_money', total), 'error')
         return
     end
@@ -665,15 +665,15 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
     -- Persist with expiry. If insert fails (duplicate room, FK gone), refund and bail.
     local ok, err = pcall(function()
         return MySQL.insert.await([[
-            INSERT INTO nex_hotel_rentals (hotel_id, room_id, owner_identifier, expires_at)
+            INSERT INTO nexdev_hotel_rentals (hotel_id, room_id, owner_identifier, expires_at)
             VALUES (?, ?, ?, FROM_UNIXTIME(?))
         ]], { hotelId, roomId, identifier, expiresUnix })
     end)
     if not ok then
-        print(('[nex_hotels] Rental persist failed for %s: %s'):format(identifier, tostring(err)))
+        print(('[nexdev_hotels] Rental persist failed for %s: %s'):format(identifier, tostring(err)))
         rollbackReservation()
         BridgeServer.RefundPlayer(source, total)
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.rent_save_failed'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.rent_save_failed'), 'error')
         return
     end
 
@@ -691,33 +691,33 @@ RegisterNetEvent('nex_hotels:server:rent', function(hotelId, roomId, days)
         local payout = math.floor(total * cut / 100)
         if payout > 0 then
             local ok, channel = BridgeServer.DepositToOwner(
-                hotel.owner_identifier, hotel.job_name, payout, 'nex_hotels:rent'
+                hotel.owner_identifier, hotel.job_name, payout, 'nexdev_hotels:rent'
             )
             if not ok then
-                print(('[nex_hotels] Rent payout missed: hotel #%d, owner=%s, job=%s, $%d (no society system + owner offline)')
+                print(('[nexdev_hotels] Rent payout missed: hotel #%d, owner=%s, job=%s, $%d (no society system + owner offline)')
                     :format(hotelId, tostring(hotel.owner_identifier), tostring(hotel.job_name), payout))
             elseif Config.Debug then
-                print(('[nex_hotels] Rent payout: hotel #%d $%d → %s (cut %d%%, tax $%d)')
+                print(('[nexdev_hotels] Rent payout: hotel #%d $%d → %s (cut %d%%, tax $%d)')
                     :format(hotelId, payout, channel, cut, total - payout))
             end
         elseif Config.Debug then
-            print(('[nex_hotels] Rent payout skipped: hotel #%d, cut 0%% ($%d retained as tax)')
+            print(('[nexdev_hotels] Rent payout skipped: hotel #%d, cut 0%% ($%d retained as tax)')
                 :format(hotelId, total))
         end
     end
 
-    TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, roomId, expiresUnix)
-    TriggerClientEvent('nex_hotels:client:notify', source,
+    TriggerClientEvent('nexdev_hotels:client:setRental', source, hotelId, roomId, expiresUnix)
+    TriggerClientEvent('nexdev_hotels:client:notify', source,
         L('notify.rent_success', days, total), 'success')
     broadcastOccupancy()
 end)
 
 -- Extend a specific hotel's rental by `days` more days. Charges price × days.
-RegisterNetEvent('nex_hotels:server:extend', function(hotelId, roomId, days)
+RegisterNetEvent('nexdev_hotels:server:extend', function(hotelId, roomId, days)
     local source = source
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     local r = getRentalRoom(source, hotelId, roomId); if not r then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.no_rental_room'), 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.no_rental_room'), 'error'); return
     end
     local room = GetRoom(hotelId, roomId); if not room then return end
 
@@ -726,11 +726,11 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, roomId, days)
 
     local identifier = BridgeServer.GetIdentifier(source)
     if not identifier or not getRentalRoom(source, hotelId, roomId) then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.no_active_rental'), 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.no_active_rental'), 'error'); return
     end
 
     if not BridgeServer.ChargePlayer(source, total) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             L('notify.not_enough_money', total), 'error')
         return
     end
@@ -741,14 +741,14 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, roomId, days)
 
     local ok, err = pcall(function()
         return MySQL.update.await(
-            'UPDATE nex_hotel_rentals SET expires_at = FROM_UNIXTIME(?) WHERE hotel_id = ? AND room_id = ? AND owner_identifier = ?',
+            'UPDATE nexdev_hotel_rentals SET expires_at = FROM_UNIXTIME(?) WHERE hotel_id = ? AND room_id = ? AND owner_identifier = ?',
             { newExpires, hotelId, roomId, identifier }
         )
     end)
     if not ok then
-        print(('[nex_hotels] Extension persist failed for %s @ %d/%d: %s'):format(identifier, hotelId, roomId, tostring(err)))
+        print(('[nexdev_hotels] Extension persist failed for %s @ %d/%d: %s'):format(identifier, hotelId, roomId, tostring(err)))
         BridgeServer.RefundPlayer(source, total)
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.extend_save_failed'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.extend_save_failed'), 'error')
         return
     end
 
@@ -765,10 +765,10 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, roomId, days)
         local payout = math.floor(total * cut / 100)
         if payout > 0 then
             local ok = BridgeServer.DepositToOwner(
-                hotelForPayout.owner_identifier, hotelForPayout.job_name, payout, 'nex_hotels:extend'
+                hotelForPayout.owner_identifier, hotelForPayout.job_name, payout, 'nexdev_hotels:extend'
             )
             if not ok then
-                print(('[nex_hotels] Extension payout missed: hotel #%d, owner=%s, $%d')
+                print(('[nexdev_hotels] Extension payout missed: hotel #%d, owner=%s, $%d')
                     :format(hotelId, tostring(hotelForPayout.owner_identifier), payout))
             end
         end
@@ -781,25 +781,25 @@ RegisterNetEvent('nex_hotels:server:extend', function(hotelId, roomId, days)
             end
             local holderSource = getOnlineSourceFor(holderIdentifier)
             if holderSource then
-                TriggerClientEvent('nex_hotels:client:setKey', holderSource, hotelId, roomId, newExpires)
+                TriggerClientEvent('nexdev_hotels:client:setKey', holderSource, hotelId, roomId, newExpires)
             end
         end
     end
 
-    TriggerClientEvent('nex_hotels:client:setRental', source, hotelId, roomId, newExpires)
-    TriggerClientEvent('nex_hotels:client:notify', source,
+    TriggerClientEvent('nexdev_hotels:client:setRental', source, hotelId, roomId, newExpires)
+    TriggerClientEvent('nexdev_hotels:client:notify', source,
         L('notify.extend_success', days, total), 'success')
 end)
 
 -- Player walks out of a SPECIFIC room interior into its hallway.
 -- Rental is preserved; this is just a teleport.
-RegisterNetEvent('nex_hotels:server:leaveRoom', function(hotelId, roomId)
+RegisterNetEvent('nexdev_hotels:server:leaveRoom', function(hotelId, roomId)
     local source = source
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     if not hasRoomAccess(source, hotelId, roomId) then return end
     local hotel = GetHotel(hotelId); if not hotel then return end
     local room  = GetRoom(hotelId, roomId); if not room or not room.entry then return end
-    TriggerClientEvent('nex_hotels:client:exitToHallway', source, hotelId, room.entry)
+    TriggerClientEvent('nexdev_hotels:client:exitToHallway', source, hotelId, room.entry)
 end)
 
 local function doCheckout(source, hotelId, roomId)
@@ -818,11 +818,11 @@ local function doCheckout(source, hotelId, roomId)
     -- the player's OTHER rooms in the same hotel are untouched.
     if identifier then
         MySQL.update.await(
-            'DELETE FROM nex_hotel_rentals WHERE hotel_id = ? AND room_id = ? AND owner_identifier = ?',
+            'DELETE FROM nexdev_hotel_rentals WHERE hotel_id = ? AND room_id = ? AND owner_identifier = ?',
             { hotelId, roomId, identifier }
         )
     else
-        MySQL.update.await('DELETE FROM nex_hotel_rentals WHERE hotel_id = ? AND room_id = ?',
+        MySQL.update.await('DELETE FROM nexdev_hotel_rentals WHERE hotel_id = ? AND room_id = ?',
             { hotelId, roomId })
     end
 
@@ -836,22 +836,22 @@ local function doCheckout(source, hotelId, roomId)
     broadcastDoorLocks()
     transferRoomToRecovery(hotelId, roomId, identifier)
 
-    print(('[nex_hotels] Checkout: src=%d hotel=%d room=%d identifier=%s')
+    print(('[nexdev_hotels] Checkout: src=%d hotel=%d room=%d identifier=%s')
         :format(source, hotelId, roomId, tostring(identifier)))
 
-    TriggerClientEvent('nex_hotels:client:clearRental', source, hotelId, roomId, nil)
-    TriggerClientEvent('nex_hotels:client:notify', source,
+    TriggerClientEvent('nexdev_hotels:client:clearRental', source, hotelId, roomId, nil)
+    TriggerClientEvent('nexdev_hotels:client:notify', source,
         L('notify.checkout_success', hotel.name),
         'success')
     broadcastOccupancy()
     return true
 end
 
-RegisterNetEvent('nex_hotels:server:checkout', function(hotelId, roomId)
+RegisterNetEvent('nexdev_hotels:server:checkout', function(hotelId, roomId)
     doCheckout(source, tonumber(hotelId), tonumber(roomId))
 end)
 
-lib.callback.register('nex_hotels:server:listKeys', function(source, hotelId, roomId)
+lib.callback.register('nexdev_hotels:server:listKeys', function(source, hotelId, roomId)
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then return false end
@@ -869,55 +869,55 @@ lib.callback.register('nex_hotels:server:listKeys', function(source, hotelId, ro
     return out
 end)
 
-RegisterNetEvent('nex_hotels:server:giveKey', function(hotelId, roomId, targetSource)
+RegisterNetEvent('nexdev_hotels:server:giveKey', function(hotelId, roomId, targetSource)
     local source = source
     hotelId, roomId, targetSource = tonumber(hotelId), tonumber(roomId), tonumber(targetSource)
     if not hotelId or not roomId or not targetSource or not GetPlayerName(targetSource) then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.player_not_found'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.player_not_found'), 'error')
         return
     end
 
     local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.only_renter_keys'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.only_renter_keys'), 'error')
         return
     end
 
     local ownerIdentifier = BridgeServer.GetIdentifier(source)
     local holderIdentifier = BridgeServer.GetIdentifier(targetSource)
     if not ownerIdentifier or not holderIdentifier then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.cant_identify_player'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.cant_identify_player'), 'error')
         return
     end
     if ownerIdentifier == holderIdentifier then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.already_own_room'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.already_own_room'), 'error')
         return
     end
     if identifierKeys[holderIdentifier] and identifierKeys[holderIdentifier][hotelId]
         and identifierKeys[holderIdentifier][hotelId][roomId] then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.already_has_key'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.already_has_key'), 'error')
         return
     end
 
     local holderName = GetPlayerName(targetSource) or holderIdentifier
     local ok, err = pcall(function()
         MySQL.insert.await([[
-            INSERT INTO nex_hotel_room_keys (hotel_id, room_id, holder_identifier, holder_name, granted_by)
+            INSERT INTO nexdev_hotel_room_keys (hotel_id, room_id, holder_identifier, holder_name, granted_by)
             VALUES (?, ?, ?, ?, ?)
         ]], { hotelId, roomId, holderIdentifier, holderName, ownerIdentifier })
     end)
     if not ok then
-        print(('[nex_hotels] Key grant failed: %s'):format(tostring(err)))
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.give_key_failed'), 'error')
+        print(('[nexdev_hotels] Key grant failed: %s'):format(tostring(err)))
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.give_key_failed'), 'error')
         return
     end
 
     attachKey(holderIdentifier, hotelId, roomId, ownerIdentifier, holderName, ownerIdentifier, targetSource)
-    TriggerClientEvent('nex_hotels:client:notify', source, L('notify.gave_key', holderName), 'success')
-    TriggerClientEvent('nex_hotels:client:notify', targetSource, L('notify.received_key'), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.gave_key', holderName), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', targetSource, L('notify.received_key'), 'success')
 end)
 
-lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId, roomId, targetSource)
+lib.callback.register('nexdev_hotels:server:giveKeyById', function(source, hotelId, roomId, targetSource)
     hotelId, roomId, targetSource = tonumber(hotelId), tonumber(roomId), tonumber(targetSource)
     if not hotelId or not roomId or not targetSource or not GetPlayerName(targetSource) then
         return { ok = false, message = L('notify.player_not_found') }
@@ -944,18 +944,18 @@ lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId,
     local holderName = GetPlayerName(targetSource) or holderIdentifier
     local ok, err = pcall(function()
         MySQL.insert.await([[
-            INSERT INTO nex_hotel_room_keys (hotel_id, room_id, holder_identifier, holder_name, granted_by)
+            INSERT INTO nexdev_hotel_room_keys (hotel_id, room_id, holder_identifier, holder_name, granted_by)
             VALUES (?, ?, ?, ?, ?)
         ]], { hotelId, roomId, holderIdentifier, holderName, ownerIdentifier })
     end)
     if not ok then
-        print(('[nex_hotels] Key grant failed: %s'):format(tostring(err)))
+        print(('[nexdev_hotels] Key grant failed: %s'):format(tostring(err)))
         return { ok = false, message = L('notify.give_key_failed') }
     end
 
     attachKey(holderIdentifier, hotelId, roomId, ownerIdentifier, holderName, ownerIdentifier, targetSource)
-    TriggerClientEvent('nex_hotels:client:notify', source, L('notify.gave_key', holderName), 'success')
-    TriggerClientEvent('nex_hotels:client:notify', targetSource, L('notify.received_key'), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.gave_key', holderName), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', targetSource, L('notify.received_key'), 'success')
 
     return {
         ok = true,
@@ -968,14 +968,14 @@ lib.callback.register('nex_hotels:server:giveKeyById', function(source, hotelId,
     }
 end)
 
-RegisterNetEvent('nex_hotels:server:removeKey', function(hotelId, roomId, holderIdentifier)
+RegisterNetEvent('nexdev_hotels:server:removeKey', function(hotelId, roomId, holderIdentifier)
     local source = source
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     if type(holderIdentifier) ~= 'string' or holderIdentifier == '' then return end
 
     local rental = getRentalRoom(source, hotelId, roomId)
     if not rental then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.only_renter_remove_keys'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.only_renter_remove_keys'), 'error')
         return
     end
     local ownerIdentifier = BridgeServer.GetIdentifier(source)
@@ -983,19 +983,19 @@ RegisterNetEvent('nex_hotels:server:removeKey', function(hotelId, roomId, holder
 
     local keys = roomKeys[hotelId] and roomKeys[hotelId][roomId]
     if not (keys and keys[holderIdentifier]) then
-        TriggerClientEvent('nex_hotels:client:notify', source, L('notify.key_inactive'), 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.key_inactive'), 'error')
         return
     end
 
     MySQL.update.await([[
-        DELETE FROM nex_hotel_room_keys
+        DELETE FROM nexdev_hotel_room_keys
         WHERE hotel_id = ? AND room_id = ? AND holder_identifier = ? AND granted_by = ?
     ]], { hotelId, roomId, holderIdentifier, ownerIdentifier })
     detachKey(holderIdentifier, hotelId, roomId, L('notify.key_removed_self'))
-    TriggerClientEvent('nex_hotels:client:notify', source, L('notify.key_removed'), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.key_removed'), 'success')
 end)
 
-lib.callback.register('nex_hotels:server:removeKeyByIdentifier', function(source, hotelId, roomId, holderIdentifier)
+lib.callback.register('nexdev_hotels:server:removeKeyByIdentifier', function(source, hotelId, roomId, holderIdentifier)
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     if type(holderIdentifier) ~= 'string' or holderIdentifier == '' then
         return { ok = false, message = L('notify.invalid_key_holder') }
@@ -1014,16 +1014,16 @@ lib.callback.register('nex_hotels:server:removeKeyByIdentifier', function(source
     end
 
     MySQL.update.await([[
-        DELETE FROM nex_hotel_room_keys
+        DELETE FROM nexdev_hotel_room_keys
         WHERE hotel_id = ? AND room_id = ? AND holder_identifier = ? AND granted_by = ?
     ]], { hotelId, roomId, holderIdentifier, ownerIdentifier })
     detachKey(holderIdentifier, hotelId, roomId, L('notify.key_removed_self'))
-    TriggerClientEvent('nex_hotels:client:notify', source, L('notify.key_removed'), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', source, L('notify.key_removed'), 'success')
     return { ok = true, message = L('notify.key_removed') }
 end)
 
 --- Lets the client ask "is this me, and which stash should I open?"
-lib.callback.register('nex_hotels:server:openStash', function(source, hotelId, roomId, kind)
+lib.callback.register('nexdev_hotels:server:openStash', function(source, hotelId, roomId, kind)
     if not hasRoomAccess(source, hotelId, roomId) then return false end
     local hotel = GetHotel(hotelId); local room = GetRoom(hotelId, roomId)
     if not hotel or not room then return false end
@@ -1033,7 +1033,7 @@ lib.callback.register('nex_hotels:server:openStash', function(source, hotelId, r
 end)
 
 -- Renter toggles the lock on a SPECIFIC hotel's room door.
-RegisterNetEvent('nex_hotels:server:toggleDoorLock', function(hotelId, roomId)
+RegisterNetEvent('nexdev_hotels:server:toggleDoorLock', function(hotelId, roomId)
     local source = source
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     if not hasRoomAccess(source, hotelId, roomId) then return end
@@ -1042,13 +1042,13 @@ RegisterNetEvent('nex_hotels:server:toggleDoorLock', function(hotelId, roomId)
     local newState = not current
     setLockState(hotelId, roomId, newState)
     broadcastDoorLocks()
-    TriggerClientEvent('nex_hotels:client:notify', source,
+    TriggerClientEvent('nexdev_hotels:client:notify', source,
         newState and L('notify.door_locked') or L('notify.door_unlocked'), 'success')
 end)
 
 --- Returns the player's recovery stash ID (registers it lazily).
 --- The stash is owner-locked to their citizenid so no one else can open it.
-lib.callback.register('nex_hotels:server:openRecovery', function(source)
+lib.callback.register('nexdev_hotels:server:openRecovery', function(source)
     local identifier = BridgeServer.GetIdentifier(source)
     if not identifier then return false end
     registerRecoveryStash(identifier)
@@ -1056,7 +1056,7 @@ lib.callback.register('nex_hotels:server:openRecovery', function(source)
 end)
 
 --- Validates the player can open this minibar; returns the shop name or false.
-lib.callback.register('nex_hotels:server:openMinibar', function(source, hotelId, roomId)
+lib.callback.register('nexdev_hotels:server:openMinibar', function(source, hotelId, roomId)
     if not hasRoomAccess(source, hotelId, roomId) then return false end
     local hotel = GetHotel(hotelId); local room = GetRoom(hotelId, roomId)
     if not hotel or not room or not room.minibar then return false end
@@ -1079,7 +1079,7 @@ end)
 local function reattachRental(source)
     if not source or source == 0 then return end
     -- Tell client to drop everything; tryAttachRental will resend the active set.
-    TriggerClientEvent('nex_hotels:client:clearAllRentals', source)
+    TriggerClientEvent('nexdev_hotels:client:clearAllRentals', source)
     playerRental[source] = nil
     tryAttachRental(source)
 end
@@ -1087,8 +1087,8 @@ end
 local function detachRental(source)
     if not source or source == 0 then return end
     playerRental[source] = nil
-    TriggerClientEvent('nex_hotels:client:clearAllRentals', source)
-    TriggerClientEvent('nex_hotels:client:clearAllKeys', source)
+    TriggerClientEvent('nexdev_hotels:client:clearAllRentals', source)
+    TriggerClientEvent('nexdev_hotels:client:clearAllKeys', source)
 end
 
 AddEventHandler('qbx_core:server:onPlayerLoaded',  reattachRental)
@@ -1173,7 +1173,7 @@ lib.addCommand('hoteladmin', {
     help = 'Open the hotel admin panel',
     restricted = adminAces(),
 }, function(source)
-    TriggerClientEvent('nex_hotels:client:openAdmin', source, SnapshotForClient())
+    TriggerClientEvent('nexdev_hotels:client:openAdmin', source, SnapshotForClient())
 end)
 
 -- /myhotel — open the owner panel showing only hotels you can manage.
@@ -1181,31 +1181,31 @@ lib.addCommand('myhotel', {
     help = 'Open the hotel owner panel for hotels you own / boss',
 }, function(source)
     if not Config.HotelOwnership then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel ownership is disabled on this server.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel ownership is disabled on this server.', 'error')
         return
     end
     local mine = manageableHotelsFor(source)
     if #mine == 0 then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'You don\'t own or manage any hotels.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'You don\'t own or manage any hotels.', 'error')
         return
     end
-    TriggerClientEvent('nex_hotels:client:openOwner', source, mine)
+    TriggerClientEvent('nexdev_hotels:client:openOwner', source, mine)
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:createHotel', function(data)
+RegisterNetEvent('nexdev_hotels:server:admin:createHotel', function(data)
     local source = source
     if not data or not data.name or not data.entrance or not data.exit then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Invalid hotel data.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Invalid hotel data.', 'error'); return
     end
     local id = CreateHotel(data)
-    TriggerClientEvent('nex_hotels:client:notify', source, ('Created hotel "%s" (#%d).'):format(data.name, id or 0), 'success')
+    TriggerClientEvent('nexdev_hotels:client:notify', source, ('Created hotel "%s" (#%d).'):format(data.name, id or 0), 'success')
     broadcastSync()
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:updateHotel', function(id, data)
+RegisterNetEvent('nexdev_hotels:server:admin:updateHotel', function(id, data)
     local source = source
     if not CanActOnHotel(source, id, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     -- Owners can't relocate the front-desk entrance/exit (those are physical
     -- world anchors set up by admins). Strip those keys from the patch when
@@ -1218,14 +1218,14 @@ RegisterNetEvent('nex_hotels:server:admin:updateHotel', function(id, data)
         data.retail_price = nil
     end
     if UpdateHotel(id, data or {}) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel updated.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel updated.', 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:deleteHotel', function(id)
+RegisterNetEvent('nexdev_hotels:server:admin:deleteHotel', function(id)
     local source = source
     -- Snapshot the exit + per-room renters BEFORE deletion.
     local hotelBefore = GetHotel(id)
@@ -1253,41 +1253,41 @@ RegisterNetEvent('nex_hotels:server:admin:deleteHotel', function(id)
                 hotelMap[id] = nil  -- every room this src held at the hotel
                 if next(hotelMap) == nil then playerRental[src] = nil end
                 -- nil roomId = clear ALL of this player's rooms at the hotel.
-                TriggerClientEvent('nex_hotels:client:clearRental', src, id, nil, exitCoords)
-                TriggerClientEvent('nex_hotels:client:notify', src, L('notify.hotel_removed_admin'), 'warning')
+                TriggerClientEvent('nexdev_hotels:client:clearRental', src, id, nil, exitCoords)
+                TriggerClientEvent('nexdev_hotels:client:notify', src, L('notify.hotel_removed_admin'), 'warning')
             end
         end
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel deleted.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel deleted.', 'success')
         broadcastSync()
         broadcastOccupancy()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:createRoom', function(hotelId, data)
+RegisterNetEvent('nexdev_hotels:server:admin:createRoom', function(hotelId, data)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     if not data or not data.label or not (data.entry or data.door) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Invalid room data.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Invalid room data.', 'error'); return
     end
     local id = CreateRoom(hotelId, data)
     if id then
         local hotel = GetHotel(hotelId); local room = GetRoom(hotelId, id)
         if hotel and room then registerRoomStashes(hotel, room) end
-        TriggerClientEvent('nex_hotels:client:notify', source, ('Created room "%s".'):format(data.label), 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, ('Created room "%s".'):format(data.label), 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found or invalid data.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found or invalid data.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:updateRoom', function(hotelId, roomId, data)
+RegisterNetEvent('nexdev_hotels:server:admin:updateRoom', function(hotelId, roomId, data)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     if UpdateRoom(hotelId, roomId, data or {}) then
         -- (Re)register the room's stashes in case storage/safe coords were just set.
@@ -1295,17 +1295,17 @@ RegisterNetEvent('nex_hotels:server:admin:updateRoom', function(hotelId, roomId,
         -- stash is a no-op, so it's safe to run on every update.
         local hotel = GetHotel(hotelId); local room = GetRoom(hotelId, roomId)
         if hotel and room then registerRoomStashes(hotel, room) end
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Room updated.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Room updated.', 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Room not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Room not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:deleteRoom', function(hotelId, roomId)
+RegisterNetEvent('nexdev_hotels:server:admin:deleteRoom', function(hotelId, roomId)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     local prevIdentifier = rentals[hotelId] and rentals[hotelId][roomId] or nil
     if DeleteRoom(hotelId, roomId) then
@@ -1321,96 +1321,96 @@ RegisterNetEvent('nex_hotels:server:admin:deleteRoom', function(hotelId, roomId)
                 if next(hotelMap[hotelId]) == nil then hotelMap[hotelId] = nil end
                 if next(hotelMap) == nil then playerRental[src] = nil end
                 local h = GetHotel(hotelId)
-                TriggerClientEvent('nex_hotels:client:clearRental', src, hotelId, roomId, h and h.exit or nil)
+                TriggerClientEvent('nexdev_hotels:client:clearRental', src, hotelId, roomId, h and h.exit or nil)
             end
         end
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Room deleted.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Room deleted.', 'success')
         broadcastSync()
         broadcastOccupancy()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Room not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Room not found.', 'error')
     end
 end)
 
 -- ─── Elevators ──────────────────────────────────────────────
 
-RegisterNetEvent('nex_hotels:server:admin:createElevator', function(hotelId, name)
+RegisterNetEvent('nexdev_hotels:server:admin:createElevator', function(hotelId, name)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     local id = CreateElevator(hotelId, name)
     if id then
-        TriggerClientEvent('nex_hotels:client:notify', source, ('Elevator "%s" created.'):format(name or 'Elevator'), 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, ('Elevator "%s" created.'):format(name or 'Elevator'), 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:updateElevator', function(hotelId, elevId, name)
+RegisterNetEvent('nexdev_hotels:server:admin:updateElevator', function(hotelId, elevId, name)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     if UpdateElevator(hotelId, elevId, name) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Elevator updated.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Elevator updated.', 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Elevator not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Elevator not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:deleteElevator', function(hotelId, elevId)
+RegisterNetEvent('nexdev_hotels:server:admin:deleteElevator', function(hotelId, elevId)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     if DeleteElevator(hotelId, elevId) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Elevator deleted.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Elevator deleted.', 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Elevator not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Elevator not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:createStop', function(hotelId, elevId, data)
+RegisterNetEvent('nexdev_hotels:server:admin:createStop', function(hotelId, elevId, data)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     local id = CreateStop(hotelId, elevId, data)
     if id then
-        TriggerClientEvent('nex_hotels:client:notify', source, ('Stop "%s" added.'):format(data.label or 'Floor'), 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, ('Stop "%s" added.'):format(data.label or 'Floor'), 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Could not add stop.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Could not add stop.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:updateStop', function(hotelId, elevId, stopId, data)
+RegisterNetEvent('nexdev_hotels:server:admin:updateStop', function(hotelId, elevId, stopId, data)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     if UpdateStop(hotelId, elevId, stopId, data or {}) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Stop updated.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Stop updated.', 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Stop not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Stop not found.', 'error')
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:deleteStop', function(hotelId, elevId, stopId)
+RegisterNetEvent('nexdev_hotels:server:admin:deleteStop', function(hotelId, elevId, stopId)
     local source = source
     if not CanActOnHotel(source, hotelId, false) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Not authorized.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Not authorized.', 'error'); return
     end
     if DeleteStop(hotelId, elevId, stopId) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Stop deleted.', 'success')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Stop deleted.', 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Stop not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Stop not found.', 'error')
     end
 end)
 
@@ -1421,27 +1421,27 @@ end)
 --- Admin sets the job_name on a hotel WITHOUT assigning an owner. Required
 --- before the buy flow becomes available, so the locked job is decided by
 --- the server owner, not the buyer.
-RegisterNetEvent('nex_hotels:server:admin:setHotelJob', function(hotelId, jobName)
+RegisterNetEvent('nexdev_hotels:server:admin:setHotelJob', function(hotelId, jobName)
     local source = source
     hotelId = tonumber(hotelId)
     if jobName == nil or jobName == '' then
         if SetHotelJob(hotelId, nil) then
-            TriggerClientEvent('nex_hotels:client:notify', source, 'Job lock cleared.', 'success')
+            TriggerClientEvent('nexdev_hotels:client:notify', source, 'Job lock cleared.', 'success')
             broadcastSync()
         end
         return
     end
     if not BridgeServer.JobExists(jobName) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             ('Job "%s" not found in your framework.'):format(jobName), 'error')
         return
     end
     if SetHotelJob(hotelId, jobName) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             ('Hotel job-locked to "%s".'):format(jobName), 'success')
         broadcastSync()
     else
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error')
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found.', 'error')
     end
 end)
 
@@ -1449,42 +1449,42 @@ end)
 --- charging them. The hotel's current job_name (set via setHotelJob above) is
 --- the lock that will apply. If no job is set yet, the assignment fails with
 --- a clear error so the admin sets one first.
-RegisterNetEvent('nex_hotels:server:admin:assignOwner', function(hotelId, targetSource)
+RegisterNetEvent('nexdev_hotels:server:admin:assignOwner', function(hotelId, targetSource)
     local source = source
     targetSource = tonumber(targetSource)
     local hotel = GetHotel(hotelId)
     if not hotel then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found.', 'error'); return
     end
     if not targetSource or not GetPlayerName(targetSource) then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Target player not online.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Target player not online.', 'error'); return
     end
     if not hotel.job_name or hotel.job_name == '' then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             'Set a job lock on this hotel first.', 'error'); return
     end
     local identifier = BridgeServer.GetIdentifier(targetSource)
     if not identifier then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             'Could not identify that player\'s character.', 'error'); return
     end
     local name = BridgeServer.GetCharacterName(targetSource)
     if SetHotelOwner(hotelId, identifier, name, hotel.job_name, nil) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             ('Assigned "%s" as owner of %s.'):format(name, hotel.name), 'success')
-        TriggerClientEvent('nex_hotels:client:notify', targetSource,
+        TriggerClientEvent('nexdev_hotels:client:notify', targetSource,
             ('You now own %s — use /myhotel to manage it.'):format(hotel.name), 'success')
         broadcastSync()
     end
 end)
 
-RegisterNetEvent('nex_hotels:server:admin:clearOwner', function(hotelId)
+RegisterNetEvent('nexdev_hotels:server:admin:clearOwner', function(hotelId)
     local source = source
     local hotel = GetHotel(hotelId)
     if not hotel then return end
     local prevName = hotel.owner_name
     if ClearHotelOwner(hotelId) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             prevName and ('Removed "%s" from %s.'):format(prevName, hotel.name) or 'Ownership cleared.',
             'success')
         broadcastSync()
@@ -1492,39 +1492,39 @@ RegisterNetEvent('nex_hotels:server:admin:clearOwner', function(hotelId)
 end)
 
 -- ─── Ownership: in-game purchase from front desk ─────────────
-RegisterNetEvent('nex_hotels:server:owner:purchase', function(hotelId)
+RegisterNetEvent('nexdev_hotels:server:owner:purchase', function(hotelId)
     local source = source
     if not Config.HotelOwnership then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel ownership is disabled.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel ownership is disabled.', 'error'); return
     end
     local hotel = GetHotel(hotelId)
     if not hotel then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'Hotel not found.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'Hotel not found.', 'error'); return
     end
     if hotel.owner_identifier and hotel.owner_identifier ~= '' then
-        TriggerClientEvent('nex_hotels:client:notify', source, 'This hotel already has an owner.', 'error'); return
+        TriggerClientEvent('nexdev_hotels:client:notify', source, 'This hotel already has an owner.', 'error'); return
     end
     if not hotel.job_name or hotel.job_name == '' then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             'This hotel isn\'t for sale yet — no job lock set.', 'error'); return
     end
     if not BridgeServer.JobExists(hotel.job_name) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             ('Configured job "%s" missing — ask an admin.'):format(hotel.job_name), 'error'); return
     end
     local price = tonumber(hotel.retail_price) or 0
     if price <= 0 then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             'This hotel doesn\'t have a retail price set.', 'error'); return
     end
     local identifier = BridgeServer.GetIdentifier(source)
     if not identifier then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             'Could not identify your character.', 'error'); return
     end
 
     if not BridgeServer.ChargePlayer(source, price) then
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             ('Not enough money — need $%d.'):format(price), 'error')
         return
     end
@@ -1532,20 +1532,20 @@ RegisterNetEvent('nex_hotels:server:owner:purchase', function(hotelId)
     local name = BridgeServer.GetCharacterName(source)
     if not SetHotelOwner(hotelId, identifier, name, hotel.job_name, nil) then
         BridgeServer.RefundPlayer(source, price)
-        TriggerClientEvent('nex_hotels:client:notify', source,
+        TriggerClientEvent('nexdev_hotels:client:notify', source,
             'Could not record purchase — refunded.', 'error')
         return
     end
 
-    TriggerClientEvent('nex_hotels:client:notify', source,
+    TriggerClientEvent('nexdev_hotels:client:notify', source,
         ('You purchased %s for $%d. Use /myhotel to manage it.'):format(hotel.name, price), 'success')
-    print(('[nex_hotels] %s (%s) purchased hotel #%d "%s" for $%d (job: %s).')
+    print(('[nexdev_hotels] %s (%s) purchased hotel #%d "%s" for $%d (job: %s).')
         :format(name, identifier, hotelId, hotel.name, price, hotel.job_name))
     broadcastSync()
 end)
 
 --- Owner panel snapshot — only the hotels the source can manage.
-lib.callback.register('nex_hotels:server:owner:listMine', function(source)
+lib.callback.register('nexdev_hotels:server:owner:listMine', function(source)
     if not Config.HotelOwnership then return {} end
     return manageableHotelsFor(source)
 end)

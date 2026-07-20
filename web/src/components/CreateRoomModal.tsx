@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Hotel } from '../types';
 import { Modal } from './Modal';
+import { Row } from './ui';
 import { FiMapPin } from 'react-icons/fi';
 import { useLocales, fmt } from '../providers/LocaleProvider';
 
@@ -45,34 +46,31 @@ export function CreateRoomModal({ hotel, onClose, onCreate }: Props) {
       subtitle={fmt(ui.create_room_sub, { hotel: hotel.name })}
       onClose={onClose}
     >
-      <div className="rounded-nex bg-nex-accent-dim border border-nex-accent/25 p-3 mb-5 flex items-start gap-2.5">
-        <FiMapPin className="w-3.5 h-3.5 text-nex-accent-soft mt-0.5 flex-shrink-0" />
-        <p className="text-[11px] text-nex-subtle leading-relaxed">
+      <div className="rounded-nex bg-nex-card border border-nex-border-light p-3.5 mb-5 flex items-start gap-2.5">
+        <FiMapPin className="w-4 h-4 text-white mt-0.5 flex-shrink-0" />
+        <p className="text-[12px] text-nex-subtle leading-relaxed">
           {ui.create_room_info}
         </p>
       </div>
 
-      <label className="nex-label">{ui.lbl_label}</label>
-      <input
-        value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input mb-4"
-      />
-
-      <div className="grid grid-cols-3 gap-3 mb-5">
-        <div>
-          <label className="nex-label">{ui.lbl_floor_num}</label>
-          <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nex-input tabular-nums" />
-        </div>
-        <div>
-          <label className="nex-label">{ui.lbl_room_num}</label>
-          <input type="number" value={room} onChange={(e) => setRoom(+e.target.value)} className="nex-input tabular-nums" />
-        </div>
-        <div>
-          <label className="nex-label">{ui.lbl_price}</label>
-          <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nex-input tabular-nums" />
+      <div className="rounded-nex border border-nex-border-light bg-nex-card mb-5">
+        <div className="divide-y divide-nex-border">
+          <Row label={ui.lbl_label}>
+            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input w-[240px]" />
+          </Row>
+          <Row label={ui.lbl_floor_num}>
+            <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+          </Row>
+          <Row label={ui.lbl_room_num}>
+            <input type="number" value={room} onChange={(e) => setRoom(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+          </Row>
+          <Row label={ui.lbl_price}>
+            <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+          </Row>
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 -mx-5 px-5 pt-4 border-t border-nex-border">
+      <div className="flex justify-end gap-2 -mx-5 -mb-5 px-5 py-3.5 border-t border-nex-border bg-nex-bg">
         <button className="nex-btn" onClick={onClose}>{ui.btn_cancel}</button>
         <button className="nex-btn-primary" disabled={!label.trim() || busy} onClick={submit}>
           {ui.btn_add_room}

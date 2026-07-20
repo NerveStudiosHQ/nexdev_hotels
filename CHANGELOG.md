@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **nex_hotels**. The latest entry here is what gets
+All notable changes to **nexdev_hotels**. The latest entry here is what gets
 published to the release post, so keep the top section curated.
 
 ## v1.0.7 — 2026-07-16

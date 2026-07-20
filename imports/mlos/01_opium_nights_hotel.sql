@@ -1,16 +1,16 @@
 -- ═══════════════════════════════════════════════════════════════
--- nex_hotels — Opium Nights Hotel import
+-- nexdev_hotels — Opium Nights Hotel import
 -- ═══════════════════════════════════════════════════════════════
 -- IPL-based hotel (6 floors, 78 rooms). Streamed via the
 -- `johanni_opium_*` IPL set — make sure those are loaded by the
--- nex_hotels resource (they're listed in `interior_loading` and
+-- nexdev_hotels resource (they're listed in `interior_loading` and
 -- requested at runtime per occupied floor).
 --
 -- Idempotent: safe to re-run. Hotel matched by `name`, rooms
 -- matched by (hotel_id, floor_number, room_number).
 -- ═══════════════════════════════════════════════════════════════
 
-INSERT INTO `nex_hotels` (name, description, image, room_description, room_image,
+INSERT INTO `nexdev_hotels` (name, description, image, room_description, room_image,
     blip, entrance_x, entrance_y, entrance_z, entrance_h, exit_x, exit_y, exit_z, exit_h,
     retail_price, ped, interior_type, interior_loading)
 VALUES ('Opium Nights Hotel',
@@ -40,9 +40,9 @@ ON DUPLICATE KEY UPDATE
     interior_type = VALUES(interior_type),
     interior_loading = VALUES(interior_loading);
 
-SET @hotel_id := (SELECT id FROM `nex_hotels` WHERE name = 'Opium Nights Hotel');
+SET @hotel_id := (SELECT id FROM `nexdev_hotels` WHERE name = 'Opium Nights Hotel');
 
-INSERT INTO `nex_hotel_rooms` (hotel_id, floor_number, room_number, label, price, unlock_price,
+INSERT INTO `nexdev_hotel_rooms` (hotel_id, floor_number, room_number, label, price, unlock_price,
     entry_x, entry_y, entry_z, entry_h,
     interior_x, interior_y, interior_z, interior_h, `range`, door_object,
     storage_x, storage_y, storage_z,

@@ -83,7 +83,7 @@ function LoadHotels()
     -- and spam the console. Boot continues with an empty cache; the admin can
     -- fix the DB and run /hotelschemacheck (or restart) to load.
     if not SchemaReady then
-        print('[nex_hotels] Skipping hotel load — schema is not ready. Fix the DB, then run /hotelschemacheck or restart the resource.')
+        print('[nexdev_hotels] Skipping hotel load — schema is not ready. Fix the DB, then run /hotelschemacheck or restart the resource.')
         hotels = {}
         return
     end
@@ -91,24 +91,24 @@ function LoadHotels()
     -- One-shot backfill: any hotel whose exit_* is (0,0,0) gets its entrance
     -- coords mirrored over, so /checkout doesn't drop the player into the ocean.
     MySQL.update.await([[
-        UPDATE nex_hotels
+        UPDATE nexdev_hotels
         SET exit_x = entrance_x, exit_y = entrance_y, exit_z = entrance_z, exit_h = entrance_h
         WHERE exit_x = 0 AND exit_y = 0 AND exit_z = 0
     ]])
 
     hotels = {}
-    local hotelRows = MySQL.query.await('SELECT * FROM nex_hotels')
+    local hotelRows = MySQL.query.await('SELECT * FROM nexdev_hotels')
     for _, row in ipairs(hotelRows or {}) do
         hotels[row.id] = rowToHotel(row)
     end
-    local roomRows = MySQL.query.await('SELECT * FROM nex_hotel_rooms ORDER BY hotel_id, floor_number, room_number')
+    local roomRows = MySQL.query.await('SELECT * FROM nexdev_hotel_rooms ORDER BY hotel_id, floor_number, room_number')
     for _, row in ipairs(roomRows or {}) do
         local hotel = hotels[row.hotel_id]
         if hotel then hotel.rooms[row.id] = rowToRoom(row) end
     end
 
     local elevById = {}
-    local elevRows = MySQL.query.await('SELECT * FROM nex_hotel_elevators')
+    local elevRows = MySQL.query.await('SELECT * FROM nexdev_hotel_elevators')
     for _, row in ipairs(elevRows or {}) do
         local hotel = hotels[row.hotel_id]
         if hotel then
@@ -117,7 +117,7 @@ function LoadHotels()
             elevById[row.id] = e
         end
     end
-    local stopRows = MySQL.query.await('SELECT * FROM nex_hotel_elevator_stops ORDER BY elevator_id, sort_order, id')
+    local stopRows = MySQL.query.await('SELECT * FROM nexdev_hotel_elevator_stops ORDER BY elevator_id, sort_order, id')
     for _, row in ipairs(stopRows or {}) do
         local e = elevById[row.elevator_id]
         if e then e.stops[row.id] = rowToStop(row) end
@@ -129,7 +129,7 @@ function LoadHotels()
         for _ in pairs(h.rooms) do rCount = rCount + 1 end
         for _ in pairs(h.elevators) do eCount = eCount + 1 end
     end
-    print(('[nex_hotels] Loaded %d hotel(s) / %d room(s) / %d elevator(s) from database.'):format(hCount, rCount, eCount))
+    print(('[nexdev_hotels] Loaded %d hotel(s) / %d room(s) / %d elevator(s) from database.'):format(hCount, rCount, eCount))
 end
 
 function GetHotels() return hotels end
@@ -199,7 +199,7 @@ end
 
 function CreateHotel(d)
     local id = MySQL.insert.await([[
-        INSERT INTO nex_hotels (
+        INSERT INTO nexdev_hotels (
             name, description, image, room_description, room_image, blip,
             entrance_x, entrance_y, entrance_z, entrance_h,
             exit_x, exit_y, exit_z, exit_h,
@@ -216,7 +216,7 @@ function CreateHotel(d)
         d.interior_loading and json.encode(d.interior_loading) or nil,
     })
     if id then
-        local row = MySQL.single.await('SELECT * FROM nex_hotels WHERE id = ?', { id })
+        local row = MySQL.single.await('SELECT * FROM nexdev_hotels WHERE id = ?', { id })
         if row then hotels[id] = rowToHotel(row) end
     end
     return id
@@ -299,12 +299,12 @@ function UpdateHotel(id, d)
 
     table.insert(params, id)
     MySQL.update.await(
-        ('UPDATE nex_hotels SET %s WHERE id = ?'):format(table.concat(sets, ', ')),
+        ('UPDATE nexdev_hotels SET %s WHERE id = ?'):format(table.concat(sets, ', ')),
         params
     )
 
     -- Refresh from DB to mirror canonical state, preserve rooms/elevators sub-tables
-    local row = MySQL.single.await('SELECT * FROM nex_hotels WHERE id = ?', { id })
+    local row = MySQL.single.await('SELECT * FROM nexdev_hotels WHERE id = ?', { id })
     if row then
         local rooms, elevators = h.rooms, h.elevators
         hotels[id] = rowToHotel(row)
@@ -316,7 +316,7 @@ end
 
 function DeleteHotel(id)
     id = tonumber(id); if not hotels[id] then return false end
-    MySQL.update.await('DELETE FROM nex_hotels WHERE id = ?', { id })
+    MySQL.update.await('DELETE FROM nexdev_hotels WHERE id = ?', { id })
     hotels[id] = nil
     return true
 end
@@ -330,7 +330,7 @@ function CreateRoom(hotelId, d)
     if not entry then return nil end
 
     local id = MySQL.insert.await([[
-        INSERT INTO nex_hotel_rooms (
+        INSERT INTO nexdev_hotel_rooms (
             hotel_id, floor_number, room_number, label, price, unlock_price,
             entry_x, entry_y, entry_z, entry_h,
             interior_x, interior_y, interior_z, interior_h,
@@ -354,7 +354,7 @@ function CreateRoom(hotelId, d)
         d.minibar  and d.minibar.x  or nil, d.minibar  and d.minibar.y  or nil, d.minibar  and d.minibar.z  or nil,
     })
     if id then
-        local row = MySQL.single.await('SELECT * FROM nex_hotel_rooms WHERE id = ?', { id })
+        local row = MySQL.single.await('SELECT * FROM nexdev_hotel_rooms WHERE id = ?', { id })
         if row then h.rooms[id] = rowToRoom(row) end
     end
     return id
@@ -392,7 +392,7 @@ function UpdateRoom(hotelId, roomId, d)
     end
 
     MySQL.update.await([[
-        UPDATE nex_hotel_rooms SET
+        UPDATE nexdev_hotel_rooms SET
             label = COALESCE(?, label),
             price = COALESCE(?, price),
             unlock_price = COALESCE(?, unlock_price),
@@ -420,7 +420,7 @@ function UpdateRoom(hotelId, roomId, d)
         roomId, hotelId,
     })
 
-    local row = MySQL.single.await('SELECT * FROM nex_hotel_rooms WHERE id = ?', { roomId })
+    local row = MySQL.single.await('SELECT * FROM nexdev_hotel_rooms WHERE id = ?', { roomId })
     if row then h.rooms[roomId] = rowToRoom(row) end
     return true
 end
@@ -429,7 +429,7 @@ function DeleteRoom(hotelId, roomId)
     hotelId, roomId = tonumber(hotelId), tonumber(roomId)
     local h = hotels[hotelId]; if not h then return false end
     if not h.rooms[roomId] then return false end
-    MySQL.update.await('DELETE FROM nex_hotel_rooms WHERE id = ? AND hotel_id = ?', { roomId, hotelId })
+    MySQL.update.await('DELETE FROM nexdev_hotel_rooms WHERE id = ? AND hotel_id = ?', { roomId, hotelId })
     h.rooms[roomId] = nil
     return true
 end
@@ -440,7 +440,7 @@ function CreateElevator(hotelId, name)
     hotelId = tonumber(hotelId)
     local h = hotels[hotelId]; if not h then return nil end
     local id = MySQL.insert.await(
-        'INSERT INTO nex_hotel_elevators (hotel_id, name) VALUES (?, ?)',
+        'INSERT INTO nexdev_hotel_elevators (hotel_id, name) VALUES (?, ?)',
         { hotelId, name or 'Elevator' }
     )
     if id then h.elevators[id] = { id = id, hotel_id = hotelId, name = name or 'Elevator', stops = {} } end
@@ -452,7 +452,7 @@ function UpdateElevator(hotelId, elevId, name)
     local h = hotels[hotelId]; if not h then return false end
     local e = h.elevators[elevId]; if not e then return false end
     MySQL.update.await(
-        'UPDATE nex_hotel_elevators SET name = ? WHERE id = ? AND hotel_id = ?',
+        'UPDATE nexdev_hotel_elevators SET name = ? WHERE id = ? AND hotel_id = ?',
         { name, elevId, hotelId }
     )
     e.name = name
@@ -463,7 +463,7 @@ function DeleteElevator(hotelId, elevId)
     hotelId, elevId = tonumber(hotelId), tonumber(elevId)
     local h = hotels[hotelId]; if not h then return false end
     if not h.elevators[elevId] then return false end
-    MySQL.update.await('DELETE FROM nex_hotel_elevators WHERE id = ? AND hotel_id = ?', { elevId, hotelId })
+    MySQL.update.await('DELETE FROM nexdev_hotel_elevators WHERE id = ? AND hotel_id = ?', { elevId, hotelId })
     h.elevators[elevId] = nil
     return true
 end
@@ -479,7 +479,7 @@ function CreateStop(hotelId, elevId, data)
         if sort == 0 then sort = 10 end
     end
     local id = MySQL.insert.await([[
-        INSERT INTO nex_hotel_elevator_stops (elevator_id, label, sort_order, x, y, z, h)
+        INSERT INTO nexdev_hotel_elevator_stops (elevator_id, label, sort_order, x, y, z, h)
         VALUES (?, ?, ?, ?, ?, ?, ?)
     ]], {
         elevId, data.label or 'Floor',
@@ -503,7 +503,7 @@ function UpdateStop(hotelId, elevId, stopId, data)
     local s = e.stops[stopId]; if not s then return false end
     local coords = data.coords or s.coords
     MySQL.update.await([[
-        UPDATE nex_hotel_elevator_stops SET
+        UPDATE nexdev_hotel_elevator_stops SET
             label = COALESCE(?, label), sort_order = COALESCE(?, sort_order),
             x = ?, y = ?, z = ?, h = ?
         WHERE id = ? AND elevator_id = ?
@@ -523,7 +523,7 @@ function DeleteStop(hotelId, elevId, stopId)
     local h = hotels[hotelId]; if not h then return false end
     local e = h.elevators[elevId]; if not e then return false end
     if not e.stops[stopId] then return false end
-    MySQL.update.await('DELETE FROM nex_hotel_elevator_stops WHERE id = ? AND elevator_id = ?', { stopId, elevId })
+    MySQL.update.await('DELETE FROM nexdev_hotel_elevator_stops WHERE id = ? AND elevator_id = ?', { stopId, elevId })
     e.stops[stopId] = nil
     return true
 end
@@ -540,12 +540,12 @@ function SetHotelOwner(hotelId, identifier, name, jobName, purchasedAt)
 
     if purchasedAt then
         MySQL.update.await([[
-            UPDATE nex_hotels SET owner_identifier = ?, owner_name = ?, job_name = ?,
+            UPDATE nexdev_hotels SET owner_identifier = ?, owner_name = ?, job_name = ?,
                 purchased_at = FROM_UNIXTIME(?) WHERE id = ?
         ]], { identifier, name, jobName, purchasedAt, hotelId })
     else
         MySQL.update.await([[
-            UPDATE nex_hotels SET owner_identifier = ?, owner_name = ?, job_name = ?,
+            UPDATE nexdev_hotels SET owner_identifier = ?, owner_name = ?, job_name = ?,
                 purchased_at = NOW() WHERE id = ?
         ]], { identifier, name, jobName, hotelId })
     end
@@ -554,7 +554,7 @@ function SetHotelOwner(hotelId, identifier, name, jobName, purchasedAt)
     h.owner_name       = name
     h.job_name         = jobName
     -- Mirror DB roundtrip for purchased_at so the cache matches what clients see
-    local row = MySQL.single.await('SELECT purchased_at FROM nex_hotels WHERE id = ?', { hotelId })
+    local row = MySQL.single.await('SELECT purchased_at FROM nexdev_hotels WHERE id = ?', { hotelId })
     if row then h.purchased_at = row.purchased_at end
     return true
 end
@@ -565,7 +565,7 @@ function ClearHotelOwner(hotelId)
     hotelId = tonumber(hotelId)
     local h = hotels[hotelId]; if not h then return false end
     MySQL.update.await([[
-        UPDATE nex_hotels SET owner_identifier = NULL, owner_name = NULL,
+        UPDATE nexdev_hotels SET owner_identifier = NULL, owner_name = NULL,
             job_name = NULL, purchased_at = NULL WHERE id = ?
     ]], { hotelId })
     h.owner_identifier = nil
@@ -582,7 +582,7 @@ function SetHotelJob(hotelId, jobName)
     hotelId = tonumber(hotelId)
     local h = hotels[hotelId]; if not h then return false end
     if jobName == '' then jobName = nil end
-    MySQL.update.await('UPDATE nex_hotels SET job_name = ? WHERE id = ?', { jobName, hotelId })
+    MySQL.update.await('UPDATE nexdev_hotels SET job_name = ? WHERE id = ?', { jobName, hotelId })
     h.job_name = jobName
     return true
 end
@@ -593,25 +593,25 @@ end
 -- something blew up — sv_main's handler then sets ServerReady = true so queued
 -- clients get drained and the system is usable.
 CreateThread(function()
-    print('[nex_hotels] Boot: installing schema…')
+    print('[nexdev_hotels] Boot: installing schema…')
     local ok, err = pcall(InstallSchema)
-    if not ok then print(('[nex_hotels][boot] InstallSchema crashed: %s'):format(tostring(err))) end
+    if not ok then print(('[nexdev_hotels][boot] InstallSchema crashed: %s'):format(tostring(err))) end
     if not SchemaReady then
-        print('[nex_hotels] Boot: schema not ready, continuing anyway with an empty cache.')
+        print('[nexdev_hotels] Boot: schema not ready, continuing anyway with an empty cache.')
     end
 
-    print('[nex_hotels] Boot: loading hotels from DB…')
+    print('[nexdev_hotels] Boot: loading hotels from DB…')
     ok, err = pcall(LoadHotels)
-    if not ok then print(('[nex_hotels][boot] LoadHotels crashed: %s'):format(tostring(err))) end
+    if not ok then print(('[nexdev_hotels][boot] LoadHotels crashed: %s'):format(tostring(err))) end
 
     if next(hotels) == nil then
-        print('[nex_hotels] Boot: DB is empty.')
-        print('[nex_hotels]   - To seed bundled MLOs/IPLs: run a file from the imports/ folder against your DB, OR')
-        print('[nex_hotels]   - Use /hoteladmin in-game to create hotels manually.')
+        print('[nexdev_hotels] Boot: DB is empty.')
+        print('[nexdev_hotels]   - To seed bundled MLOs/IPLs: run a file from the imports/ folder against your DB, OR')
+        print('[nexdev_hotels]   - Use /hoteladmin in-game to create hotels manually.')
     end
 
-    print('[nex_hotels] Boot: firing storageReady…')
-    TriggerEvent('nex_hotels:server:storageReady')
-    TriggerClientEvent('nex_hotels:client:sync', -1, SnapshotForClient())
-    print('[nex_hotels] Boot: complete. Initial sync broadcast.')
+    print('[nexdev_hotels] Boot: firing storageReady…')
+    TriggerEvent('nexdev_hotels:server:storageReady')
+    TriggerClientEvent('nexdev_hotels:client:sync', -1, SnapshotForClient())
+    print('[nexdev_hotels] Boot: complete. Initial sync broadcast.')
 end)
