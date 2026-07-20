@@ -433,7 +433,7 @@ function PickerHUD() {
   const { ui } = useLocales();
   return (
     <div className="fixed inset-0 z-[80] pointer-events-none flex items-end justify-center pb-12 animate-fade-in">
-      <div className="px-5 py-3 rounded-nex-lg bg-nex-surface border border-nex-border shadow-modal text-[12px] text-nex-bright flex items-center gap-3">
+      <div className="px-5 py-3 rounded-nex-lg bg-nex-surface border border-nex-border shadow-modal text-[13px] text-nex-bright flex items-center gap-3">
         <span className="inline-flex w-2 h-2 rounded-full bg-white animate-pulse" />
         <span>
           {fmtJsx(ui.picker_hud, {
@@ -454,8 +454,8 @@ function EmptyState({ mode }: { mode: PanelMode }) {
         <div className="mx-auto w-16 h-16 rounded-nex-lg bg-nex-card border border-nex-border-light flex items-center justify-center text-2xl mb-5">
           🏨
         </div>
-        <h3 className="text-[17px] font-bold text-white">{ui.mgmt_select_hotel}</h3>
-        <p className="text-[13px] text-nex-muted mt-1.5 leading-relaxed">
+        <h3 className="text-[19px] font-bold text-white">{ui.mgmt_select_hotel}</h3>
+        <p className="text-[14px] text-nex-muted mt-1.5 leading-relaxed">
           {mode === 'owner' ? ui.mgmt_select_hotel_owner : ui.mgmt_select_hotel_admin}
         </p>
       </div>

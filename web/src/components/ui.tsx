@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FiChevronDown, FiCheck } from 'react-icons/fi';
 import { useEscapeClose } from '../utils/escape';
-import { getUiScale } from '../utils/scale';
+import { getUiScale, getUiPosScale, getUiZoom } from '../utils/scale';
 
 // Shared form primitives — exact ports of the nexdev_crafting Card/Row/Toggle/
 // Dropdown vocabulary so both resources read as one product.
@@ -16,10 +16,10 @@ export function Row({ label, hint, children, className = '' }: {
   className?: string;
 }) {
   return (
-    <div className={`min-h-[54px] flex items-center justify-between gap-4 px-4 py-2.5 ${className}`}>
+    <div className={`min-h-[60px] flex items-center justify-between gap-4 px-4 py-2.5 ${className}`}>
       <div className="flex flex-col min-w-0">
-        <span className="text-[14px] font-medium text-[#c1c2c5] leading-snug">{label}</span>
-        {hint ? <span className="text-[12px] text-[#909296] leading-snug mt-0.5">{hint}</span> : null}
+        <span className="text-[15px] font-medium text-[#c1c2c5] leading-snug">{label}</span>
+        {hint ? <span className="text-[13px] text-[#909296] leading-snug mt-0.5">{hint}</span> : null}
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">{children}</div>
     </div>
@@ -57,30 +57,36 @@ export function Dropdown({ value, options, onChange, placeholder }: {
     // menu is laid out in scaled CSS pixels — so measure in visual space and
     // divide the final style values by the scale factor.
     const scale = getUiScale();
+    const posScale = getUiPosScale();
+    // Viewport size converted into the same coordinate space rects are
+    // reported in — keeps flip/clamp math exact under every zoom scheme.
+    const vwRect = (window.innerWidth * scale) / getUiZoom();
+    const vhRect = (window.innerHeight * scale) / getUiZoom();
     const rect = triggerRef.current.getBoundingClientRect();
     const gap = 6 * scale;
     const maxMenuHeight = 256 * scale;
-    const spaceBelow = window.innerHeight - rect.bottom - gap;
+    const spaceBelow = vhRect - rect.bottom - gap;
     const spaceAbove = rect.top - gap;
     const upward = spaceBelow < 160 * scale && spaceAbove > spaceBelow;
     setOpenUpward(upward);
 
     // The menu is at least as wide as its trigger but grows to fit the longest
     // option, clamped to the space left of the screen edge — labels are never
-    // cut off.
+    // cut off. Offsets divide by the measured position factor, lengths by the
+    // measured size factor (they can differ across CEF builds under zoom).
     const style: React.CSSProperties = {
       position: 'fixed',
-      left: Math.max(8 * scale, rect.left) / scale,
+      left: Math.max(8 * scale, rect.left) / posScale,
       minWidth: rect.width / scale,
       width: 'max-content',
-      maxWidth: (window.innerWidth - Math.max(8 * scale, rect.left) - 8 * scale) / scale,
+      maxWidth: (vwRect - Math.max(8 * scale, rect.left) - 8 * scale) / scale,
       zIndex: 9999,
     };
     if (upward) {
-      style.bottom = (window.innerHeight - rect.top + gap) / scale;
+      style.bottom = (vhRect - rect.top + gap) / posScale;
       style.maxHeight = Math.min(maxMenuHeight, spaceAbove) / scale;
     } else {
-      style.top = (rect.bottom + gap) / scale;
+      style.top = (rect.bottom + gap) / posScale;
       style.maxHeight = Math.min(maxMenuHeight, spaceBelow) / scale;
     }
     setMenuStyle(style);
@@ -144,7 +150,7 @@ export function Dropdown({ value, options, onChange, placeholder }: {
                   type="button"
                   key={opt.value}
                   onClick={() => { onChange(opt.value); setOpen(false); }}
-                  className={`w-full flex items-center gap-2 px-3.5 py-2.5 text-[14px] font-medium text-left transition-colors ${
+                  className={`w-full flex items-center gap-2 px-3.5 py-2.5 text-[15px] font-medium text-left transition-colors ${
                     opt.value === value ? 'bg-[#2c2e33] text-white' : 'text-nex-subtle hover:bg-[#2c2e33] hover:text-white'
                   }`}
                 >

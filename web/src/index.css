@@ -27,7 +27,7 @@ body {
   background: none !important;
   margin: 0;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   height: 100vh;
@@ -133,8 +133,8 @@ input[type='range']::-moz-range-thumb {
 @layer components {
   /* ─── Buttons — flat, solid Mantine surfaces ─────────── */
   .nex-btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-nex
-           text-[13px] font-medium tracking-tight
+    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nex
+           text-[14px] font-medium tracking-tight
            transition-colors duration-150 select-none cursor-pointer border
            disabled:opacity-50 disabled:pointer-events-none;
     background: #25262b;
@@ -146,8 +146,8 @@ input[type='range']::-moz-range-thumb {
     background: #2c2e33;
   }
   .nex-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-nex
-           text-[13px] font-semibold tracking-tight
+    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nex
+           text-[14px] font-semibold tracking-tight
            transition-all duration-150 select-none cursor-pointer
            active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
     background: rgb(var(--nex-accent-rgb));
@@ -156,8 +156,8 @@ input[type='range']::-moz-range-thumb {
   }
   .nex-btn-primary:hover { filter: brightness(0.85); }
   .nex-btn-danger {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-nex
-           text-[13px] font-medium tracking-tight
+    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nex
+           text-[14px] font-medium tracking-tight
            transition-colors duration-150 select-none cursor-pointer border
            active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
     background: #2b1d1f;
@@ -167,7 +167,7 @@ input[type='range']::-moz-range-thumb {
   .nex-btn-danger:hover { background: #3a2528; border-color: #6e3a3e; color: #fca5a5; }
   .nex-btn-ghost {
     @apply inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-nex-sm
-           text-[13px] font-medium
+           text-[14px] font-medium
            transition-colors duration-150 select-none cursor-pointer
            disabled:opacity-50 disabled:pointer-events-none;
     color: #909296;
@@ -176,8 +176,8 @@ input[type='range']::-moz-range-thumb {
 
   /* ─── Inputs — uniform 36px control height everywhere ── */
   .nex-input {
-    @apply w-full h-9 px-3.5 py-0 rounded-nex border
-           text-[14px] font-medium
+    @apply w-full h-11 px-3.5 py-0 rounded-nex border
+           text-[15px] font-medium
            transition-colors duration-150;
     background: #25262b;
     border-color: #373a40;
@@ -190,7 +190,7 @@ input[type='range']::-moz-range-thumb {
      panel #1a1b1e → card #25262b → input well #1a1b1e. */
   .nex-card .nex-input { background: #1a1b1e; }
   .nex-label {
-    @apply block text-[13px] font-semibold mb-2;
+    @apply block text-[14px] font-semibold mb-2;
     color: #c1c2c5;
   }
 
@@ -216,7 +216,7 @@ input[type='range']::-moz-range-thumb {
   }
 
   .nex-section-header {
-    @apply text-[11px] font-semibold uppercase tracking-wider;
+    @apply text-[12px] font-semibold uppercase tracking-wider;
     color: #909296;
   }
 }

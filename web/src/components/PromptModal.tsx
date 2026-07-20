@@ -53,7 +53,7 @@ export function PromptModal({
         className="relative w-[420px] nex-glass rounded-nex-lg overflow-hidden"
       >
         <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
-          <h3 className="text-[15px] font-semibold text-white tracking-tight">{title}</h3>
+          <h3 className="text-[16px] font-semibold text-white tracking-tight">{title}</h3>
           <button onClick={onCancel} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
 

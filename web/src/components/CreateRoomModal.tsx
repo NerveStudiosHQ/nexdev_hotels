@@ -48,7 +48,7 @@ export function CreateRoomModal({ hotel, onClose, onCreate }: Props) {
     >
       <div className="rounded-nex bg-nex-card border border-nex-border-light p-3.5 mb-5 flex items-start gap-2.5">
         <FiMapPin className="w-4 h-4 text-white mt-0.5 flex-shrink-0" />
-        <p className="text-[12px] text-nex-subtle leading-relaxed">
+        <p className="text-[13px] text-nex-subtle leading-relaxed">
           {ui.create_room_info}
         </p>
       </div>

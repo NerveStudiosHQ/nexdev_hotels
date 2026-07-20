@@ -55,19 +55,19 @@ export function ConfirmModal({
       >
         <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center gap-2.5">
           <div className={[
-            'w-8 h-8 rounded-nex border flex items-center justify-center shrink-0',
+            'w-9 h-9 rounded-nex border flex items-center justify-center shrink-0',
             danger ? 'bg-nex-danger-dim border-[#4a2a2d] text-nex-danger' : 'bg-nex-card border-nex-border-light text-nex-bright',
           ].join(' ')}>
             <FiAlertTriangle className="w-4 h-4" />
           </div>
-          <h3 className="text-[14px] font-semibold text-nex-bright tracking-tight flex-1 truncate">{title}</h3>
+          <h3 className="text-[15px] font-semibold text-nex-bright tracking-tight flex-1 truncate">{title}</h3>
           <button onClick={onCancel} className="nex-btn-ghost p-1.5">
             <FiX className="w-4 h-4" />
           </button>
         </header>
 
         <div className="px-5 py-4">
-          <p className="text-[13px] text-nex-subtle leading-relaxed">{message}</p>
+          <p className="text-[14px] text-nex-subtle leading-relaxed">{message}</p>
         </div>
 
         <div className="px-5 py-3.5 border-t border-nex-border bg-nex-bg flex gap-2">
