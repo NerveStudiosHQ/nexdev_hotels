@@ -208,7 +208,7 @@ input[type='range']::-moz-range-thumb {
   }
   .nex-card-interactive {
     @apply nex-card cursor-pointer;
-    transition: border-color 180ms ease, background-color 180ms ease;
+    transition: border-color 120ms ease, background-color 120ms ease;
   }
   .nex-card-interactive:hover {
     border-color: #5c5f66;
