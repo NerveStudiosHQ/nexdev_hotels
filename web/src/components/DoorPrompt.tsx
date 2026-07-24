@@ -57,7 +57,7 @@ export function DoorPrompt({ x, y, locked, scale }: Props) {
           textShadow: '0 1px 2px rgba(0,0,0,0.7)',
           letterSpacing: '0.02em',
           paddingBottom: `${Math.round(2 * scale)}px`,  // visual centering compensating for bottom shadow
-          transition: 'background-color 180ms ease-out, box-shadow 180ms ease-out',
+          transition: 'background-color 120ms ease-out, box-shadow 120ms ease-out',
         }}
       >
         {ui.key_e}

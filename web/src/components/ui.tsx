@@ -141,7 +141,7 @@ export function Dropdown({ value, options, onChange, placeholder }: {
               initial={{ opacity: 0, y: openUpward ? 4 : -4, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: openUpward ? 4 : -4, scale: 0.98 }}
-              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
               style={menuStyle}
               className="overflow-y-auto bg-[#25262b] border border-[#373a40] rounded-nex shadow-modal"
             >

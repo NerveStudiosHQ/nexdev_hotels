@@ -148,7 +148,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
+      transition={{ duration: 0.14, ease: 'easeOut' }}
     >
       <motion.div
         className="nex-glass relative w-[min(1180px,calc(92vw/var(--ui-scale)))] h-[min(800px,calc(90vh/var(--ui-scale)))] flex flex-col rounded-[12px] overflow-hidden"
@@ -158,7 +158,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
           scale: modalDepth > 0 ? 0.98 : 1,
           y: 0,
         }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
         style={{ pointerEvents: modalDepth > 0 ? 'none' : 'auto' }}
       >
         {/* ── Cinematic hero header ── */}
@@ -166,8 +166,8 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
           {hotel.image ? (
             <motion.img
               key={hotel.image} src={hotel.image} alt=""
-              initial={{ scale: 1.14, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.95, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
@@ -209,7 +209,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
             <div className="flex items-end justify-between gap-4">
               <div className="min-w-0">
                 <motion.h2
-                  initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   className="text-[24px] font-bold text-white truncate tracking-tight leading-tight"
                   style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
                 >
@@ -302,7 +302,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
           {visibleRooms.length > 0 && (
             <motion.div
               key={activeFloor}
-              variants={staggerContainer(0.035, 0.02)}
+              variants={staggerContainer(0.015, 0)}
               initial="hidden" animate="show"
               className="grid grid-cols-5 gap-3"
               style={{ perspective: 1100 }}
@@ -429,7 +429,7 @@ function KeyManagerModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[60] flex items-center justify-center animate-fade-in transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[60] flex items-center justify-center animate-fade-in transition-opacity duration-150 ${
         isTop ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
     >
@@ -527,7 +527,7 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
   useEffect(() => {
     if (prevRef.current !== expiresAt && prevRef.current !== undefined) {
       setJustUpdated(true);
-      const t = setTimeout(() => setJustUpdated(false), 1400);
+      const t = setTimeout(() => setJustUpdated(false), 700);
       prevRef.current = expiresAt;
       return () => clearTimeout(t);
     }
@@ -537,7 +537,7 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
   return (
     <div
       className={[
-        'px-5 py-2.5 border-b border-nex-border flex items-center gap-3 text-[14px] text-nex-bright transition-colors duration-700',
+        'px-5 py-2.5 border-b border-nex-border flex items-center gap-3 text-[14px] text-nex-bright transition-colors duration-300',
         justUpdated ? 'bg-nex-active' : 'bg-nex-card',
       ].join(' ')}
     >
@@ -549,7 +549,7 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
             {' '}{ui.banner_expires_in}{' '}
             <span
               className={[
-                'font-mono font-semibold tabular-nums transition-colors duration-700',
+                'font-mono font-semibold tabular-nums transition-colors duration-300',
                 justUpdated ? 'text-white' : 'text-nex-bright',
               ].join(' ')}
             >
@@ -606,7 +606,7 @@ function DaysPickerModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[60] flex items-center justify-center animate-fade-in transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[60] flex items-center justify-center animate-fade-in transition-opacity duration-150 ${
         isTop ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
     >
@@ -696,7 +696,7 @@ function HeroStat({ label, value, total, tone }: {
   label: string; value: number; total: number; tone: 'good' | 'warn' | 'muted';
 }) {
   const color = { good: 'text-nex-bright', warn: 'text-nex-danger', muted: 'text-nex-subtle' }[tone];
-  const shown = useCountUp(value, 600);
+  const shown = useCountUp(value, 300);
   return (
     <div className="nex-card rounded-nex px-3.5 py-2 min-w-[82px] text-center">
       <div className="text-[12px] font-semibold text-nex-muted">{label}</div>
@@ -781,9 +781,9 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
 
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-1.5">
             <motion.span
-              initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
+              initial={{ scale: 0.7, opacity: 0, rotate: -6 }}
               animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+              transition={{ type: 'spring', stiffness: 700, damping: 30 }}
               className="w-10 h-10 rounded-full flex items-center justify-center border border-[#6e3a3e] bg-[#3a2528]"
             >
               <FiLock className="w-4 h-4 text-nex-danger" />

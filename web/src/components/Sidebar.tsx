@@ -46,7 +46,7 @@ export function Sidebar({ hotels, selectedId, onSelect, onCreate, onClose, mode 
       </div>
 
       <motion.nav
-        variants={staggerContainer(0.05, 0.05)}
+        variants={staggerContainer(0.02, 0)}
         initial="hidden"
         animate="show"
         className="flex-1 overflow-y-auto px-3 pb-3 space-y-2"

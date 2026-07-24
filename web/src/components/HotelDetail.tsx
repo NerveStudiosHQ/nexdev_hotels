@@ -55,8 +55,8 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
     setTab(t);
   };
 
-  const roomsUp = useCountUp(hotel.rooms.length, 650);
-  const priceUp = useCountUp(hotel.retail_price || 0, 700);
+  const roomsUp = useCountUp(hotel.rooms.length, 300);
+  const priceUp = useCountUp(hotel.retail_price || 0, 320);
 
   // Re-sync the local rename buffer from the server prop whenever it changes
   // (and we're NOT actively typing). Prevents the input from getting stuck on
@@ -88,9 +88,9 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
           <motion.img
             key={hotel.image}
             src={hotel.image} alt=""
-            initial={{ scale: 1.14, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.95, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
             className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
@@ -113,7 +113,7 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
               ) : (
                 <div className="flex items-center gap-2 group">
                   <motion.h2
-                    initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="text-[24px] font-bold text-white truncate tracking-tight leading-tight"
                     style={{ textShadow: '0 2px 18px rgba(0,0,0,0.55)' }}
                   >
@@ -126,7 +126,7 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
               )}
 
               <motion.div
-                initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.4 }}
+                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03, duration: 0.18 }}
                 className="mt-3 flex flex-wrap items-center gap-2"
               >
                 <StatChip icon={<FiGrid />} value={fmt(ui.mgmt_rooms_count, { count: roomsUp })} />
@@ -197,7 +197,7 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
           CSS transform so it stays still under the resolution scaling. */}
       <div className="relative flex h-12 p-1 rounded-nex bg-nex-bg border border-nex-border">
         <span
-          className="absolute top-1 bottom-1 left-1 rounded-[6px] bg-nex-active shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-200 ease-out"
+          className="absolute top-1 bottom-1 left-1 rounded-[6px] bg-nex-active shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-150 ease-out"
           style={{ width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${idx * 100}%)` }}
         />
         {items.map((it) => {
