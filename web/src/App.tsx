@@ -314,7 +314,7 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
           >
             {/* Panel — solid surface; steps aside while a dialog is open on top */}
             <motion.div
@@ -325,8 +325,8 @@ export default function App() {
                 scale: modalDepth > 0 ? 0.98 : 1,
                 y: 0,
               }}
-              exit={{ opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.18, ease: 'easeIn' } }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              exit={{ opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.12, ease: 'easeIn' } }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               style={{ pointerEvents: modalDepth > 0 ? 'none' : 'auto' }}
             >
               <Sidebar

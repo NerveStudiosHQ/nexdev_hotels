@@ -37,19 +37,19 @@ export function PromptModal({
       className="absolute inset-0 z-[60] flex items-center justify-center"
       initial={false}
       animate={{ opacity: isTop ? 1 : 0 }}
-      transition={{ duration: 0.18, ease: 'easeOut' }}
+      transition={{ duration: 0.12, ease: 'easeOut' }}
       style={{ pointerEvents: isTop ? 'auto' : 'none' }}
     >
       <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
         className="absolute inset-0 bg-black/75"
         onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
       />
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.14, ease: 'easeIn' } }}
-        transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+        exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.1, ease: 'easeIn' } }}
+        transition={{ type: 'spring', stiffness: 560, damping: 34, mass: 0.7 }}
         className="relative w-[420px] nex-glass rounded-nex-lg overflow-hidden"
       >
         <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
