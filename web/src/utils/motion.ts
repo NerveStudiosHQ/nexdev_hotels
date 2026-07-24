@@ -6,42 +6,43 @@ import type { Variants, Transition } from 'framer-motion';
 
 export const EASE = [0.16, 1, 0.3, 1] as const;
 
-export const spring: Transition = { type: 'spring', stiffness: 420, damping: 32, mass: 0.7 };
-export const softSpring: Transition = { type: 'spring', stiffness: 260, damping: 26 };
-export const snappy: Transition = { type: 'spring', stiffness: 600, damping: 30 };
+export const spring: Transition = { type: 'spring', stiffness: 560, damping: 34, mass: 0.7 };
+export const softSpring: Transition = { type: 'spring', stiffness: 380, damping: 30 };
+export const snappy: Transition = { type: 'spring', stiffness: 700, damping: 32 };
 
 // Container that staggers its children in. Use initial="hidden" animate="show".
-export const staggerContainer = (staggerChildren = 0.05, delayChildren = 0.04): Variants => ({
+export const staggerContainer = (staggerChildren = 0.02, delayChildren = 0): Variants => ({
   hidden: {},
   show: { transition: { staggerChildren, delayChildren } },
 });
 
 export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE } },
 };
 
 export const fadeIn: Variants = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { duration: 0.3, ease: EASE } },
+  show: { opacity: 1, transition: { duration: 0.15, ease: EASE } },
 };
 
 export const scaleIn: Variants = {
-  hidden: { opacity: 0, scale: 0.96, y: 8 },
-  show: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.32, ease: EASE } },
+  hidden: { opacity: 0, scale: 0.97, y: 6 },
+  show: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.16, ease: EASE } },
 };
 
 // Directional slide for tab/page transitions. Pass the direction via the
 // `custom` prop on both AnimatePresence and the motion child so enter+exit
 // always resolve against the current direction (AnimatePresence mode="wait").
+// Opacity + transform only — animated blur() forces full-layer repaints in CEF.
 export const slideVariants: Variants = {
-  hidden: (dir: number) => ({ opacity: 0, x: 26 * dir, filter: 'blur(5px)' }),
-  show: { opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.34, ease: EASE } },
-  exit: (dir: number) => ({ opacity: 0, x: -26 * dir, filter: 'blur(5px)', transition: { duration: 0.2, ease: 'easeIn' } }),
+  hidden: (dir: number) => ({ opacity: 0, x: 16 * dir }),
+  show: { opacity: 1, x: 0, transition: { duration: 0.16, ease: EASE } },
+  exit: (dir: number) => ({ opacity: 0, x: -16 * dir, transition: { duration: 0.1, ease: 'easeIn' } }),
 };
 
 // Smoothly counts a number up from its previous value (easeOutCubic).
-export function useCountUp(target = 0, duration = 800): number {
+export function useCountUp(target = 0, duration = 350): number {
   const numeric = typeof target === 'number' ? target : Number(target);
   const isNum = !Number.isNaN(numeric);
   const [value, setValue] = useState(isNum ? numeric : 0);
