@@ -19,7 +19,9 @@ function parseManifestPatterns(text) {
   const patterns = [];
 
   for (const dir of BLOCK_DIRECTIVES) {
-    const re = new RegExp(`\\b${dir}\\s*\\{([\\s\\S]*?)\\}`, 'g');
+    // Accept both manifest styles: `dir { ... }` and Lua call-style `dir({ ... })`
+    // (the optional `\(?` swallows the opening paren before the brace).
+    const re = new RegExp(`\\b${dir}\\s*\\(?\\s*\\{([\\s\\S]*?)\\}`, 'g');
     let m;
     while ((m = re.exec(text)) !== null) {
       const items = m[1].match(/['"]([^'"]+)['"]/g) || [];
@@ -32,7 +34,8 @@ function parseManifestPatterns(text) {
   }
 
   for (const dir of STRING_DIRECTIVES) {
-    const re = new RegExp(`^\\s*${dir}\\s+['"]([^'"]+)['"]`, 'gm');
+    // Accept both `ui_page 'x'` and call-style `ui_page("x")`.
+    const re = new RegExp(`^\\s*${dir}\\s*\\(?\\s*['"]([^'"]+)['"]`, 'gm');
     let m;
     while ((m = re.exec(text)) !== null) {
       if (!m[1].startsWith('@')) patterns.push(m[1]);
@@ -72,7 +75,7 @@ export function getFxFileMatcher(manifestPath = 'fxmanifest.lua') {
   // treat the ui_page's whole top-level folder as part of the resource. Those
   // files still collapse to `web/*` in the changed-files list.
   const uiPrefixes = [];
-  const uiRe = /^\s*ui_page\s+['"]([^'"@]+)['"]/gm;
+  const uiRe = /^\s*ui_page\s*\(?\s*['"]([^'"@]+)['"]/gm;
   let m;
   while ((m = uiRe.exec(text)) !== null) {
     const top = m[1].split('/')[0];

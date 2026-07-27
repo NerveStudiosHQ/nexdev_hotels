@@ -2,16 +2,27 @@
 // Detects a version bump in fxmanifest.lua between the previous push (BEFORE_SHA)
 // and HEAD, and if found, writes release-notes.md and sets workflow outputs.
 //
+// Release notes come from CHANGELOG.md whenever that version has an entry.
+// Commit-parsed notes are a fallback for when it doesn't.
+//
 // Outputs (via $GITHUB_OUTPUT):
 //   changed=true|false
 //   tag=<vX.Y.Z>           (only if changed)
 //   version=<X.Y.Z>        (only if changed)
 //   prev_tag=<vA.B.C>      (latest existing tag before this, or empty)
+//   source=changelog|commits
 //   published_at=<ISO>     (now)
 
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { getFxFileMatcher } from './fxmanifest-files.mjs';
+import {
+  CHANGELOG_PATH,
+  curatedNotes,
+  changelogVersions,
+  hasChangedFilesSection,
+  changedFilesList,
+} from './changelog-notes.mjs';
 
 function setOutput(name, value) {
   const file = process.env.GITHUB_OUTPUT;
@@ -27,7 +38,7 @@ function setOutput(name, value) {
 function readManifestVersion(path = 'fxmanifest.lua') {
   if (!existsSync(path)) return null;
   const c = readFileSync(path, 'utf8');
-  const m = c.match(/^\s*version\s+['"]([^'"]+)['"]/m);
+  const m = c.match(/^\s*version\s*\(?\s*['"]([^'"]+)['"]/m);
   return m ? m[1] : null;
 }
 
@@ -35,7 +46,7 @@ function readManifestVersionAtRef(ref, path = 'fxmanifest.lua') {
   try {
     const c = execSync(`git show ${ref}:${path}`,
       { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
-    const m = c.match(/^\s*version\s+['"]([^'"]+)['"]/m);
+    const m = c.match(/^\s*version\s*\(?\s*['"]([^'"]+)['"]/m);
     return m ? m[1] : null;
   } catch { return null; }
 }
@@ -80,6 +91,24 @@ const sortedTags = execSync('git tag --sort=-v:refname', { encoding: 'utf8' })
 const prevTag = sortedTags[0] || null;
 
 const fxMatch = getFxFileMatcher();
+
+// ---------------------------------------------------------------------------
+// Preferred source: the hand-written CHANGELOG.md entry for this version.
+// ---------------------------------------------------------------------------
+const curated = curatedNotes(newVersion);
+
+if (!curated) {
+  const known = changelogVersions();
+  if (!existsSync(CHANGELOG_PATH)) {
+    console.log(`::warning::No ${CHANGELOG_PATH} in this repo — falling back to commit-parsed notes.`);
+  } else {
+    console.log(`::warning::${CHANGELOG_PATH} has no entry for ${newVersion} (found: ${known.join(', ') || 'none'}) — falling back to commit-parsed notes. Add a "## v${newVersion}" section to control the announcement.`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fallback source: commit subjects since the previous tag.
+// ---------------------------------------------------------------------------
 
 // Pull each commit's subject AND the files it touched, so commits that only
 // affect repo plumbing (.github, README, etc.) can be dropped from release notes.
@@ -143,71 +172,42 @@ for (const { subject, files } of commits) {
   buckets[r.cat].push(t);
 }
 
-let changedFiles = [];
-try {
-  const range = prevTag ? `${prevTag}..HEAD` : 'HEAD';
-  const raw = execSync(`git diff --name-only ${range}`, { encoding: 'utf8' });
-  changedFiles = raw.split('\n').map(f => f.trim()).filter(Boolean).filter(fxMatch);
-} catch {}
+const changedFiles = changedFilesList(prevTag, 'HEAD');
 
-const collapsed = new Set();
-for (const f of changedFiles) {
-  if (f.startsWith('web/') || f === 'web') collapsed.add('web/*');
-  else collapsed.add(f);
-}
-const fileList = [...collapsed].sort();
-
-// A hand-written CHANGELOG.md entry for this version (if present) wins over the
-// auto-generated commit list, so release posts read like polished notes instead
-// of raw commit subjects. Looks for a heading like `## v1.0.3` / `## [1.0.3]`
-// and uses everything up to the next version heading.
-function curatedNotes(version) {
-  if (!existsSync('CHANGELOG.md')) return null;
-  const lines = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/);
-  const want = version.replace(/^v/, '');
-  const headRe = /^##\s+\[?v?(\d+\.\d+\.\d+)\]?/;
-  let start = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(headRe);
-    if (m && m[1] === want) { start = i + 1; break; }
-  }
-  if (start === -1) return null;
-  let end = lines.length;
-  for (let i = start; i < lines.length; i++) {
-    if (headRe.test(lines[i])) { end = i; break; }
-  }
-  const body = lines.slice(start, end).join('\n').trim();
-  return body || null;
-}
-const curated = curatedNotes(newVersion);
-
-const sections = [];
-if (buckets.added.length)   sections.push('## Added\n'   + buckets.added.map(t   => `- ${t}`).join('\n'));
-if (buckets.changed.length) sections.push('## Changed\n' + buckets.changed.map(t => `- ${t}`).join('\n'));
-if (buckets.fixed.length)   sections.push('## Fixed\n'   + buckets.fixed.map(t   => `- ${t}`).join('\n'));
-
-if (fileList.length) {
-  const body = fileList.length > 15
-    ? 'All files - complete reinstall required'
-    : fileList.join('\n');
-  sections.push(`## Changed Files\n${body}`);
+// ---------------------------------------------------------------------------
+// Assemble.
+// ---------------------------------------------------------------------------
+let notes;
+if (curated) {
+  // The changelog entry is authoritative for the prose. Only the machine-
+  // derived file list is appended, and only when the author didn't write one —
+  // otherwise the GitHub release body and the Discord post would disagree.
+  notes = hasChangedFilesSection(curated) || !changedFiles
+    ? curated
+    : `${curated}\n\n## Changed Files\n${changedFiles}`;
+} else {
+  const sections = [];
+  if (buckets.added.length)   sections.push('## Added\n'   + buckets.added.map(t   => `- ${t}`).join('\n'));
+  if (buckets.changed.length) sections.push('## Changed\n' + buckets.changed.map(t => `- ${t}`).join('\n'));
+  if (buckets.fixed.length)   sections.push('## Fixed\n'   + buckets.fixed.map(t   => `- ${t}`).join('\n'));
+  if (changedFiles)           sections.push(`## Changed Files\n${changedFiles}`);
+  if (!sections.length)       sections.push('_Version bumped without categorizable changes._');
+  notes = sections.join('\n\n');
 }
 
-if (!sections.length) {
-  sections.push('_Version bumped without categorizable changes._');
-}
-
-const notes = curated || sections.join('\n\n');
 writeFileSync('release-notes.md', notes);
 
-console.log(`\n--- release-notes.md ${curated ? '(curated from CHANGELOG.md)' : '(auto-generated)'} ---\n${notes}\n--- end ---\n`);
+console.log(`\n--- release-notes.md (${curated ? `from ${CHANGELOG_PATH}` : 'auto-generated from commits'}) ---\n${notes}\n--- end ---\n`);
 
 setOutput('changed', 'true');
 setOutput('tag', tag);
 setOutput('version', newVersion);
 setOutput('prev_tag', prevTag || '');
+setOutput('source', curated ? 'changelog' : 'commits');
 setOutput('published_at', new Date().toISOString());
 
 console.log(`OK  ${prevVersion} -> ${newVersion}  (tag ${tag})`);
-console.log(`Commits considered: ${commits.length} (${droppedCommits} skipped — no fxmanifest files touched)`);
-console.log(`  Added: ${buckets.added.length}, Changed: ${buckets.changed.length}, Fixed: ${buckets.fixed.length}`);
+if (!curated) {
+  console.log(`Commits considered: ${commits.length} (${droppedCommits} skipped — no fxmanifest files touched)`);
+  console.log(`  Added: ${buckets.added.length}, Changed: ${buckets.changed.length}, Fixed: ${buckets.fixed.length}`);
+}
