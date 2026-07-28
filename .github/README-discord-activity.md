@@ -13,10 +13,14 @@ different Discord mechanisms, two different channels:
 | Secret | `DISCORD_WEBHOOK_URL` | `DISCORD_BOT_TOKEN` |
 | Channel | internal dev feed | public announcements |
 
-## One-time org configuration
+## Configuration — per repository, not org-wide
 
-Everything below is set **once** on `nex-dev-org` and inherited by every repo.
-Nothing needs to be configured per repository.
+> **`nex-dev-org` is on GitHub Free.** Organization-level secrets and variables
+> are *not readable by private repositories* on that plan — the lookup silently
+> resolves to an empty string and the workflow behaves as though unconfigured.
+> There is no "all repositories" access policy to select. Every secret must
+> therefore be set on **each repository individually**. This is the same reason
+> `DISCORD_BOT_TOKEN` is already a per-repo secret everywhere.
 
 ### 1. Create the Discord webhook
 
@@ -30,30 +34,39 @@ https://discord.com/api/webhooks/<id>/<token>
 Do **not** append `/github` — that suffix is for GitHub's own native webhook
 format and Pipeline Pling does not use it.
 
-### 2. Add it as an org Actions secret
+### 2. Set it as a repository secret on every repo
 
-<https://github.com/organizations/nex-dev-org/settings/secrets/actions> →
-**New organization secret**
+Fastest path is the CLI, which avoids doing this 18 times by hand:
 
-- Name: `DISCORD_WEBHOOK_URL`
-- Value: the URL from step 1
-- Repository access: *All repositories* (or select the `nexdev_*` repos)
+```bash
+URL="https://discord.com/api/webhooks/<id>/<token>"
+for r in nexdev_animpos nexdev_bossmenu nexdev_crafting nexdev_crutchsystem \
+         nexdev_dealerships nexdev_donatorsystem nexdev_elevators nexdev_gangs \
+         nexdev_garages nexdev_hotels nexdev_itemwhitelist nexdev_loadingscreen \
+         nexdev_queue nexdev_scalemenu nexdev_uipack nexdev_watermark \
+         versions docs; do
+  printf '%s' "$URL" | gh secret set DISCORD_WEBHOOK_URL --repo "nex-dev-org/$r"
+done
+```
 
-> A webhook configured under *Settings → Webhooks* on the org is **not** the
-> same thing. That is a GitHub-side webhook that posts on its own, and Actions
-> cannot read it. See "Avoiding duplicate posts" below.
+Or per repo in the UI: *Settings → Secrets and variables → Actions → New
+repository secret*, named `DISCORD_WEBHOOK_URL`.
 
-### 3. Optional org variables
+### 3. Optional repository variables
 
-<https://github.com/organizations/nex-dev-org/settings/variables/actions>
+*Settings → Secrets and variables → Actions → Variables*
 
 | Variable | Effect |
 |---|---|
 | `DISCORD_THREAD_ID` | Post into a forum thread instead of the channel |
 | `EMBED_COLOR` | Brand accent, `#RRGGBB`. Defaults to `#FF3B3B` |
 
-Both are also read by the release workflow, so setting `EMBED_COLOR` keeps the
-two feeds visually consistent.
+`EMBED_COLOR` is also read by the release workflow, so setting it keeps the two
+feeds visually consistent.
+
+> The public repos (`versions`, `docs`) *could* use org-level secrets, since the
+> Free-plan restriction only applies to private repos. They are configured
+> per-repo anyway so that every repo in the org works the same way.
 
 ## Retiring the old org webhook
 

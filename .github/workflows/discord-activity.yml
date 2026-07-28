@@ -7,7 +7,9 @@ name: Discord activity log
 # targets the public announcements channel. This one uses a plain webhook and
 # should point at an internal dev channel.
 #
-# Setup (once, at the org level — see .github/README-discord-activity.md):
+# Setup — see .github/README-discord-activity.md. These are *repository*-level,
+# not org-level: nex-dev-org is on GitHub Free, where private repos cannot read
+# organization secrets or variables at all.
 #   secret DISCORD_WEBHOOK_URL  — the raw Discord webhook URL
 #   var    DISCORD_THREAD_ID    — optional, forum thread to post into
 #   var    EMBED_COLOR          — optional, brand accent (defaults to NEX red)
