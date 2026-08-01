@@ -46,33 +46,33 @@ export function CreateRoomModal({ hotel, onClose, onCreate }: Props) {
       subtitle={fmt(ui.create_room_sub, { hotel: hotel.name })}
       onClose={onClose}
     >
-      <div className="rounded-nex bg-nex-card border border-nex-border-light p-3.5 mb-5 flex items-start gap-2.5">
+      <div className="rounded-nexdev bg-nexdev-card border border-nexdev-border-light p-3.5 mb-5 flex items-start gap-2.5">
         <FiMapPin className="w-4 h-4 text-white mt-0.5 flex-shrink-0" />
-        <p className="text-[13px] text-nex-subtle leading-relaxed">
+        <p className="text-[13px] text-nexdev-subtle leading-relaxed">
           {ui.create_room_info}
         </p>
       </div>
 
-      <div className="rounded-nex border border-nex-border-light bg-nex-card mb-5">
-        <div className="divide-y divide-nex-border">
+      <div className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card mb-5">
+        <div className="divide-y divide-nexdev-border">
           <Row label={ui.lbl_label}>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input w-[240px]" />
+            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nexdev-input w-[240px]" />
           </Row>
           <Row label={ui.lbl_floor_num}>
-            <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+            <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nexdev-input w-[120px] text-center tabular-nums" />
           </Row>
           <Row label={ui.lbl_room_num}>
-            <input type="number" value={room} onChange={(e) => setRoom(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+            <input type="number" value={room} onChange={(e) => setRoom(+e.target.value)} className="nexdev-input w-[120px] text-center tabular-nums" />
           </Row>
           <Row label={ui.lbl_price}>
-            <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+            <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nexdev-input w-[120px] text-center tabular-nums" />
           </Row>
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 -mx-5 -mb-5 px-5 py-3.5 border-t border-nex-border bg-nex-bg">
-        <button className="nex-btn" onClick={onClose}>{ui.btn_cancel}</button>
-        <button className="nex-btn-primary" disabled={!label.trim() || busy} onClick={submit}>
+      <div className="flex justify-end gap-2 -mx-5 -mb-5 px-5 py-3.5 border-t border-nexdev-border bg-nexdev-bg">
+        <button className="nexdev-btn" onClick={onClose}>{ui.btn_cancel}</button>
+        <button className="nexdev-btn-primary" disabled={!label.trim() || busy} onClick={submit}>
           {ui.btn_add_room}
         </button>
       </div>

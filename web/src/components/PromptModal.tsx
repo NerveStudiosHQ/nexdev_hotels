@@ -50,27 +50,27 @@ export function PromptModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.1, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 560, damping: 34, mass: 0.7 }}
-        className="relative w-[420px] nex-glass rounded-nex-lg overflow-hidden"
+        className="relative w-[420px] nexdev-glass rounded-nexdev-lg overflow-hidden"
       >
-        <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
+        <header className="px-5 py-3.5 border-b border-nexdev-border bg-nexdev-bg flex items-center justify-between">
           <h3 className="text-[16px] font-semibold text-white tracking-tight">{title}</h3>
-          <button onClick={onCancel} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
+          <button onClick={onCancel} className="nexdev-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
 
         <div className="px-5 py-4">
-          {label && <label className="nex-label">{label}</label>}
+          {label && <label className="nexdev-label">{label}</label>}
           <input
             autoFocus value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submit()}
             placeholder={placeholder}
-            className="nex-input"
+            className="nexdev-input"
           />
         </div>
 
-        <div className="px-5 py-3.5 border-t border-nex-border bg-nex-bg flex gap-2 justify-end">
-          <button onClick={onCancel} className="nex-btn">{ui.btn_cancel}</button>
-          <button onClick={submit} disabled={!value.trim()} className="nex-btn-primary">{confirmLabel ?? ui.btn_ok}</button>
+        <div className="px-5 py-3.5 border-t border-nexdev-border bg-nexdev-bg flex gap-2 justify-end">
+          <button onClick={onCancel} className="nexdev-btn">{ui.btn_cancel}</button>
+          <button onClick={submit} disabled={!value.trim()} className="nexdev-btn-primary">{confirmLabel ?? ui.btn_ok}</button>
         </div>
       </motion.div>
     </motion.div>

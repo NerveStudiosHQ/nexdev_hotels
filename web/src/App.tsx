@@ -318,7 +318,7 @@ export default function App() {
           >
             {/* Panel — solid surface; steps aside while a dialog is open on top */}
             <motion.div
-              className="nex-glass relative w-[min(1320px,calc(93vw/var(--ui-scale)))] h-[min(810px,calc(90vh/var(--ui-scale)))] flex rounded-[12px] overflow-hidden"
+              className="nexdev-glass relative w-[min(1320px,calc(93vw/var(--ui-scale)))] h-[min(810px,calc(90vh/var(--ui-scale)))] flex rounded-[12px] overflow-hidden"
               initial={{ opacity: 0, scale: 0.96, y: 14 }}
               animate={{
                 opacity: modalDepth > 0 ? 0 : 1,
@@ -338,7 +338,7 @@ export default function App() {
                 mode={mode}
               />
 
-              <div className="flex-1 overflow-hidden bg-nex-surface">
+              <div className="flex-1 overflow-hidden bg-nexdev-surface">
                 {selected ? (
                   <HotelDetail
                     hotel={selected}
@@ -433,12 +433,12 @@ function PickerHUD() {
   const { ui } = useLocales();
   return (
     <div className="fixed inset-0 z-[80] pointer-events-none flex items-end justify-center pb-12 animate-fade-in">
-      <div className="px-5 py-3 rounded-nex-lg bg-nex-surface border border-nex-border shadow-modal text-[13px] text-nex-bright flex items-center gap-3">
+      <div className="px-5 py-3 rounded-nexdev-lg bg-nexdev-surface border border-nexdev-border shadow-modal text-[13px] text-nexdev-bright flex items-center gap-3">
         <span className="inline-flex w-2 h-2 rounded-full bg-white animate-pulse" />
         <span>
           {fmtJsx(ui.picker_hud, {
-            click: <span className="font-mono bg-nex-card border border-nex-border-light px-1.5 py-0.5 rounded whitespace-nowrap">{ui.picker_click}</span>,
-            cancel: <span className="font-mono bg-nex-card border border-nex-border-light px-1.5 py-0.5 rounded">⌫</span>,
+            click: <span className="font-mono bg-nexdev-card border border-nexdev-border-light px-1.5 py-0.5 rounded whitespace-nowrap">{ui.picker_click}</span>,
+            cancel: <span className="font-mono bg-nexdev-card border border-nexdev-border-light px-1.5 py-0.5 rounded">⌫</span>,
           })}
         </span>
       </div>
@@ -451,11 +451,11 @@ function EmptyState({ mode }: { mode: PanelMode }) {
   return (
     <div className="h-full flex items-center justify-center">
       <div className="text-center max-w-xs">
-        <div className="mx-auto w-16 h-16 rounded-nex-lg bg-nex-card border border-nex-border-light flex items-center justify-center text-2xl mb-5">
+        <div className="mx-auto w-16 h-16 rounded-nexdev-lg bg-nexdev-card border border-nexdev-border-light flex items-center justify-center text-2xl mb-5">
           🏨
         </div>
         <h3 className="text-[19px] font-bold text-white">{ui.mgmt_select_hotel}</h3>
-        <p className="text-[14px] text-nex-muted mt-1.5 leading-relaxed">
+        <p className="text-[14px] text-nexdev-muted mt-1.5 leading-relaxed">
           {mode === 'owner' ? ui.mgmt_select_hotel_owner : ui.mgmt_select_hotel_admin}
         </p>
       </div>

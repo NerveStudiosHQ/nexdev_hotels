@@ -11,12 +11,12 @@
      (surfaces/inputs) · #2c2e33 dark.5 (dividers/hover) · #373a40 dark.4
      (borders) · #c1c2c5 text · #909296 dimmed · accent (white by default)
    The accent stays recolorable from Config.Theme.AccentColor via CSS vars;
-   --nex-accent-fg is the readable on-accent text color (set from luminance).
+   --nexdev-accent-fg is the readable on-accent text color (set from luminance).
    All surfaces are fully opaque — the game world never bleeds through.
    ═══════════════════════════════════════════════════════════════ */
 :root {
-  --nex-accent-rgb: 255 255 255;
-  --nex-accent-fg: 9 9 11;
+  --nexdev-accent-rgb: 255 255 255;
+  --nexdev-accent-fg: 9 9 11;
   /* Resolution scale factor, set at runtime from utils/scale.ts (1 = 1080p). */
   --ui-scale: 1;
 }
@@ -40,7 +40,7 @@ body {
 p { margin: 0; }
 #root { height: 100%; }
 
-::selection { background: rgb(var(--nex-accent-rgb) / 0.25); color: #fafafa; }
+::selection { background: rgb(var(--nexdev-accent-rgb) / 0.25); color: #fafafa; }
 
 /* ─── Scrollbars ─────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
@@ -91,14 +91,14 @@ input[type='checkbox'] {
 }
 input[type='checkbox']:hover { border-color: #5c5f66; }
 input[type='checkbox']:checked {
-  background: rgb(var(--nex-accent-rgb));
-  border-color: rgb(var(--nex-accent-rgb));
+  background: rgb(var(--nexdev-accent-rgb));
+  border-color: rgb(var(--nexdev-accent-rgb));
 }
 input[type='checkbox']:checked::after {
   content: '';
   position: absolute;
   inset: 0;
-  background-color: rgb(var(--nex-accent-fg));
+  background-color: rgb(var(--nexdev-accent-fg));
   -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.5,8 7,11.5 12.5,5'/></svg>") center / contain no-repeat;
           mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3.5,8 7,11.5 12.5,5'/></svg>") center / contain no-repeat;
 }
@@ -117,7 +117,7 @@ input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 16px; height: 16px;
   border-radius: 9999px;
-  background: rgb(var(--nex-accent-rgb));
+  background: rgb(var(--nexdev-accent-rgb));
   border: 3px solid #1a1b1e;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
@@ -125,15 +125,15 @@ input[type='range']::-webkit-slider-thumb {
 input[type='range']::-moz-range-thumb {
   width: 16px; height: 16px;
   border-radius: 9999px;
-  background: rgb(var(--nex-accent-rgb));
+  background: rgb(var(--nexdev-accent-rgb));
   border: 3px solid #1a1b1e;
   cursor: pointer;
 }
 
 @layer components {
   /* ─── Buttons — flat, solid Mantine surfaces ─────────── */
-  .nex-btn {
-    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nex
+  .nexdev-btn {
+    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nexdev
            text-[14px] font-medium tracking-tight
            transition-colors duration-150 select-none cursor-pointer border
            disabled:opacity-50 disabled:pointer-events-none;
@@ -141,22 +141,22 @@ input[type='range']::-moz-range-thumb {
     border-color: #373a40;
     color: #c1c2c5;
   }
-  .nex-btn:hover {
+  .nexdev-btn:hover {
     color: #ffffff;
     background: #2c2e33;
   }
-  .nex-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nex
+  .nexdev-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nexdev
            text-[14px] font-semibold tracking-tight
            transition-all duration-150 select-none cursor-pointer
            active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
-    background: rgb(var(--nex-accent-rgb));
-    border: 1px solid rgb(var(--nex-accent-rgb));
-    color: rgb(var(--nex-accent-fg));
+    background: rgb(var(--nexdev-accent-rgb));
+    border: 1px solid rgb(var(--nexdev-accent-rgb));
+    color: rgb(var(--nexdev-accent-fg));
   }
-  .nex-btn-primary:hover { filter: brightness(0.85); }
-  .nex-btn-danger {
-    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nex
+  .nexdev-btn-primary:hover { filter: brightness(0.85); }
+  .nexdev-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 h-11 px-4 rounded-nexdev
            text-[14px] font-medium tracking-tight
            transition-colors duration-150 select-none cursor-pointer border
            active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
@@ -164,58 +164,58 @@ input[type='range']::-moz-range-thumb {
     border-color: #4a2a2d;
     color: #f87171;
   }
-  .nex-btn-danger:hover { background: #3a2528; border-color: #6e3a3e; color: #fca5a5; }
-  .nex-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-nex-sm
+  .nexdev-btn-danger:hover { background: #3a2528; border-color: #6e3a3e; color: #fca5a5; }
+  .nexdev-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-nexdev-sm
            text-[14px] font-medium
            transition-colors duration-150 select-none cursor-pointer
            disabled:opacity-50 disabled:pointer-events-none;
     color: #909296;
   }
-  .nex-btn-ghost:hover { background: #25262b; color: #c1c2c5; }
+  .nexdev-btn-ghost:hover { background: #25262b; color: #c1c2c5; }
 
   /* ─── Inputs — uniform 36px control height everywhere ── */
-  .nex-input {
-    @apply w-full h-11 px-3.5 py-0 rounded-nex border
+  .nexdev-input {
+    @apply w-full h-11 px-3.5 py-0 rounded-nexdev border
            text-[15px] font-medium
            transition-colors duration-150;
     background: #25262b;
     border-color: #373a40;
     color: #c1c2c5;
   }
-  .nex-input:focus {
-    border-color: rgb(var(--nex-accent-rgb) / 0.45);
+  .nexdev-input:focus {
+    border-color: rgb(var(--nexdev-accent-rgb) / 0.45);
   }
   /* Inside a card, inputs sink one shade darker so the layering reads clearly:
      panel #1a1b1e → card #25262b → input well #1a1b1e. */
-  .nex-card .nex-input { background: #1a1b1e; }
-  .nex-label {
+  .nexdev-card .nexdev-input { background: #1a1b1e; }
+  .nexdev-label {
     @apply block text-[14px] font-semibold mb-2;
     color: #c1c2c5;
   }
 
   /* ─── Surfaces — fully opaque, no faux-glass ─────────── */
-  .nex-glass {
+  .nexdev-glass {
     background: #1a1b1e;
     border: 1px solid #2c2e33;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
   }
 
-  .nex-card {
-    @apply rounded-nex border;
+  .nexdev-card {
+    @apply rounded-nexdev border;
     background: #25262b;
     border-color: #373a40;
   }
-  .nex-card-interactive {
-    @apply nex-card cursor-pointer;
+  .nexdev-card-interactive {
+    @apply nexdev-card cursor-pointer;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
-  .nex-card-interactive:hover {
+  .nexdev-card-interactive:hover {
     border-color: #5c5f66;
     background: #2c2e33;
   }
 
-  .nex-section-header {
+  .nexdev-section-header {
     @apply text-[12px] font-semibold uppercase tracking-wider;
     color: #909296;
   }

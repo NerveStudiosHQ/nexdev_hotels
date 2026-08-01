@@ -54,9 +54,9 @@ jobs:
             echo "name=$(jq -r '.name // .tagName' rel.json)"
             echo "url=$(jq -r .url rel.json)"
             echo "published_at=$(jq -r .publishedAt rel.json)"
-            echo "body<<NEX_RELEASE_BODY_EOF"
+            echo "body<<NEXDEV_RELEASE_BODY_EOF"
             jq -r '.body // ""' rel.json
-            echo "NEX_RELEASE_BODY_EOF"
+            echo "NEXDEV_RELEASE_BODY_EOF"
           } >> "$GITHUB_OUTPUT"
 
       # CHANGELOG.md is the source of truth. This step prefers the changelog

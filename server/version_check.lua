@@ -1,7 +1,7 @@
 -- ===========================================================================
 -- NEX.dev | Version Check
 -- ===========================================================================
--- Drop-in, server-side update notifier for NEX scripts.
+-- Drop-in, server-side update notifier for NEX.dev scripts.
 -- Compares the local fxmanifest `version` against the manifest hosted in
 -- the public `nex-dev-org/versions` repo (one JSON file per script).
 --
@@ -31,7 +31,7 @@ CreateThread(function()
     local resource_name   = GetCurrentResourceName()
     local current_version = GetResourceMetadata(resource_name, 'version', 0)
     if not current_version or current_version == '' then
-        Citizen.Trace(('^3[%s] NEX version check skipped: no `version` set in fxmanifest.^0\n'):format(resource_name))
+        Citizen.Trace(('^3[%s] NEX.dev version check skipped: no `version` set in fxmanifest.^0\n'):format(resource_name))
         return
     end
 
@@ -41,13 +41,13 @@ CreateThread(function()
 
     PerformHttpRequest(url, function(status, body)
         if not body or status ~= 200 then
-            Citizen.Trace(('^3[%s] NEX version check unavailable (HTTP %s).^0\n'):format(resource_name, tostring(status)))
+            Citizen.Trace(('^3[%s] NEX.dev version check unavailable (HTTP %s).^0\n'):format(resource_name, tostring(status)))
             return
         end
 
         local ok, data = pcall(json.decode, body)
         if not ok or type(data) ~= 'table' or not data.version then
-            Citizen.Trace(('^3[%s] NEX version check: malformed version.json on remote.^0\n'):format(resource_name))
+            Citizen.Trace(('^3[%s] NEX.dev version check: malformed version.json on remote.^0\n'):format(resource_name))
             return
         end
 

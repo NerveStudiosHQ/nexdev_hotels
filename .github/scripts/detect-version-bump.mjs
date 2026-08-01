@@ -112,7 +112,7 @@ if (!curated) {
 
 // Pull each commit's subject AND the files it touched, so commits that only
 // affect repo plumbing (.github, README, etc.) can be dropped from release notes.
-const COMMIT_SEP = '---NEX_COMMIT---';
+const COMMIT_SEP = '---NEXDEV_COMMIT---';
 let commits = [];
 try {
   const range = prevTag ? `${prevTag}..HEAD` : 'HEAD';

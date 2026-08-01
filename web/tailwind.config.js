@@ -7,11 +7,11 @@ export default {
         // The monochrome accent (formerly hard white) is driven by a CSS
         // variable so server owners can recolor it via Config.Theme.AccentColor.
         // Every text-white / bg-white / border-white/[x] utility follows this.
-        white: 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',
+        white: 'rgb(var(--nexdev-accent-rgb, 255 255 255) / <alpha-value>)',
         // Readable foreground that sits ON an accent fill (primary buttons,
         // badges). Black for light accents, white for dark — computed at runtime.
-        'accent-fg': 'rgb(var(--nex-accent-fg, 9 9 11) / <alpha-value>)',
-        nex: {
+        'accent-fg': 'rgb(var(--nexdev-accent-fg, 9 9 11) / <alpha-value>)',
+        nexdev: {
           // Solid Mantine dark scale — no alpha washes anywhere.
           bg: '#141517',
           surface: '#1a1b1e',
@@ -27,10 +27,10 @@ export default {
           subtle: '#c1c2c5',
           text: '#c1c2c5',
           // "bright" = the accent itself (headings, key labels theme with it).
-          bright: 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',
-          accent: 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',
-          'accent-soft': 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',
-          'accent-deep': 'rgb(var(--nex-accent-rgb, 255 255 255) / <alpha-value>)',
+          bright: 'rgb(var(--nexdev-accent-rgb, 255 255 255) / <alpha-value>)',
+          accent: 'rgb(var(--nexdev-accent-rgb, 255 255 255) / <alpha-value>)',
+          'accent-soft': 'rgb(var(--nexdev-accent-rgb, 255 255 255) / <alpha-value>)',
+          'accent-deep': 'rgb(var(--nexdev-accent-rgb, 255 255 255) / <alpha-value>)',
           'accent-dim': '#25262b',
           'accent-glow': '#373a40',
           danger: '#f87171',
@@ -44,9 +44,9 @@ export default {
         mono: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       borderRadius: {
-        nex: '8px',
-        'nex-lg': '12px',
-        'nex-sm': '6px',
+        nexdev: '8px',
+        'nexdev-lg': '12px',
+        'nexdev-sm': '6px',
       },
       boxShadow: {
         panel: '0 20px 60px rgba(0,0,0,0.65)',
@@ -58,7 +58,7 @@ export default {
         // Solid tokens kept under their legacy names so existing markup
         // resolves to flat Mantine surfaces instead of gradients.
         'gradient-panel': 'linear-gradient(180deg, #1a1b1e, #1a1b1e)',
-        'gradient-accent': 'linear-gradient(180deg, rgb(var(--nex-accent-rgb,255 255 255)), rgb(var(--nex-accent-rgb,255 255 255)))',
+        'gradient-accent': 'linear-gradient(180deg, rgb(var(--nexdev-accent-rgb,255 255 255)), rgb(var(--nexdev-accent-rgb,255 255 255)))',
         'gradient-active': 'linear-gradient(180deg, #2c2e33, #2c2e33)',
         'gradient-card-hover': 'linear-gradient(180deg, #2c2e33, #2c2e33)',
       },

@@ -94,7 +94,7 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
             className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
-          <div className="absolute inset-0 bg-nex-bg" />
+          <div className="absolute inset-0 bg-nexdev-bg" />
         )}
         {/* Scrim over the photo fading into the solid panel surface below */}
         <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(26,27,30,0.35) 0%, rgba(26,27,30,0.72) 52%, #1a1b1e 100%)' }} />
@@ -108,7 +108,7 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
                   onChange={(e) => setName(e.target.value)}
                   onBlur={renameSubmit}
                   onKeyDown={(e) => e.key === 'Enter' ? renameSubmit() : e.key === 'Escape' && setRenaming(false)}
-                  className="nex-input text-[19px] font-bold max-w-md"
+                  className="nexdev-input text-[19px] font-bold max-w-md"
                 />
               ) : (
                 <div className="flex items-center gap-2 group">
@@ -119,7 +119,7 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
                   >
                     {hotel.name}
                   </motion.h2>
-                  <button onClick={() => setRenaming(true)} className="nex-btn-ghost p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onClick={() => setRenaming(true)} className="nexdev-btn-ghost p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <FiEdit2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -136,14 +136,14 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
                 )}
                 {features.hotelOwnership && hotel.owner_name && <StatChip icon={<FiUser />} value={hotel.owner_name} accent />}
                 {features.hotelOwnership && hotel.job_name && <StatChip icon={<FiBriefcase />} value={hotel.job_name} accent />}
-                <span className="text-[12px] text-nex-dim font-mono tabular-nums ml-0.5">#{hotel.id}</span>
+                <span className="text-[12px] text-nexdev-dim font-mono tabular-nums ml-0.5">#{hotel.id}</span>
               </motion.div>
             </div>
 
             {!isOwner && (
               <motion.button
                 whileTap={{ scale: 0.96 }} transition={spring}
-                onClick={requestDelete} className="nex-btn-danger shrink-0"
+                onClick={requestDelete} className="nexdev-btn-danger shrink-0"
               >
                 <FiTrash2 className="w-3.5 h-3.5" /> {ui.btn_delete}
               </motion.button>
@@ -169,8 +169,8 @@ export function HotelDetail({ hotel, features, mode, onAddRoom, onEditRoom, onAs
 
 function StatChip({ icon, value, accent }: { icon: React.ReactNode; value: React.ReactNode; accent?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-nex text-[13px] font-semibold border tabular-nums [&>svg]:w-3.5 [&>svg]:h-3.5 ${
-      accent ? 'text-white border-nex-border-bright bg-nex-hover' : 'text-nex-subtle border-nex-border-light bg-nex-card'
+    <span className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-nexdev text-[13px] font-semibold border tabular-nums [&>svg]:w-3.5 [&>svg]:h-3.5 ${
+      accent ? 'text-white border-nexdev-border-bright bg-nexdev-hover' : 'text-nexdev-subtle border-nexdev-border-light bg-nexdev-card'
     }`}>
       {icon}
       {value}
@@ -195,9 +195,9 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
     <div className="px-7 pt-4 pb-4">
       {/* The indicator slides between equal-width segments via a deterministic
           CSS transform so it stays still under the resolution scaling. */}
-      <div className="relative flex h-12 p-1 rounded-nex bg-nex-bg border border-nex-border">
+      <div className="relative flex h-12 p-1 rounded-nexdev bg-nexdev-bg border border-nexdev-border">
         <span
-          className="absolute top-1 bottom-1 left-1 rounded-[6px] bg-nex-active shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-150 ease-out"
+          className="absolute top-1 bottom-1 left-1 rounded-[6px] bg-nexdev-active shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-150 ease-out"
           style={{ width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${idx * 100}%)` }}
         />
         {items.map((it) => {
@@ -207,7 +207,7 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
               key={it.key}
               onClick={() => onChange(it.key)}
               className={`relative z-10 flex-1 flex items-center justify-center gap-2 px-3.5 rounded-[6px] text-[14px] font-semibold tracking-tight leading-none [&>svg]:w-4 [&>svg]:h-4 transition-colors ${
-                active ? 'text-white' : 'text-nex-muted hover:text-nex-text'
+                active ? 'text-white' : 'text-nexdev-muted hover:text-nexdev-text'
               }`}
             >
               {it.icon}
@@ -223,7 +223,7 @@ function Tabs({ tab, onChange, roomsCount, elevatorsCount }: {
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center justify-center h-[18px] min-w-[18px] px-1.5 rounded-full bg-nex-bg border border-nex-border-light text-[12px] font-semibold text-nex-subtle tabular-nums leading-none">
+    <span className="inline-flex items-center justify-center h-[18px] min-w-[18px] px-1.5 rounded-full bg-nexdev-bg border border-nexdev-border-light text-[12px] font-semibold text-nexdev-subtle tabular-nums leading-none">
       {children}
     </span>
   );
@@ -243,7 +243,7 @@ function DetailsTab({ hotel, features, mode }: { hotel: Hotel; features: Feature
       {/* Coordinates: admin-only — owners can't relocate the physical building. */}
       {isAdmin && (
         <Section title={ui.sec_coordinates} subtitle={ui.sec_coordinates_sub}>
-          <div className="grid grid-cols-2 divide-x divide-nex-border">
+          <div className="grid grid-cols-2 divide-x divide-nexdev-border">
             <CoordRow
               label={ui.coord_entrance} coords={hotel.entrance}
               icon={<FiMapPin className="w-3.5 h-3.5" />}
@@ -280,7 +280,7 @@ function DetailsTab({ hotel, features, mode }: { hotel: Hotel; features: Feature
 
       {isAdmin && (
         <Section title={features.hotelOwnership ? ui.sec_pricing_interior : ui.sec_interior}>
-          <div className="divide-y divide-nex-border">
+          <div className="divide-y divide-nexdev-border">
             {features.hotelOwnership && (
               <PricingEditor retailPrice={hotel.retail_price} onSave={(retail_price) => update({ retail_price })} />
             )}
@@ -325,26 +325,26 @@ function OwnershipEditor({ hotel }: { hotel: Hotel }) {
   };
 
   return (
-    <div className="divide-y divide-nex-border">
+    <div className="divide-y divide-nexdev-border">
       {/* Current state banner */}
       <div className="px-4 py-3">
-        <div className="rounded-nex border border-nex-border bg-nex-bg px-3.5 py-2.5 text-[14px]">
+        <div className="rounded-nexdev border border-nexdev-border bg-nexdev-bg px-3.5 py-2.5 text-[14px]">
           {owned ? (
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-white font-semibold truncate">
                   {fmt(ui.own_owned_by, { name: hotel.owner_name ?? ui.own_unknown })}
                 </div>
-                <div className="text-[12px] text-nex-muted font-mono truncate mt-0.5">
+                <div className="text-[12px] text-nexdev-muted font-mono truncate mt-0.5">
                   {hotel.owner_identifier}
                 </div>
               </div>
-              <button onClick={clear} className="nex-btn-danger h-9 px-3 text-[13px] flex-shrink-0">
+              <button onClick={clear} className="nexdev-btn-danger h-9 px-3 text-[13px] flex-shrink-0">
                 {ui.own_clear}
               </button>
             </div>
           ) : (
-            <span className="text-nex-muted italic">{ui.own_none}</span>
+            <span className="text-nexdev-muted italic">{ui.own_none}</span>
           )}
         </div>
       </div>
@@ -357,9 +357,9 @@ function OwnershipEditor({ hotel }: { hotel: Hotel }) {
           value={jobName}
           onChange={(e) => setJobName(e.target.value)}
           placeholder={ui.own_job_ph}
-          className="nex-input w-[190px] font-mono"
+          className="nexdev-input w-[190px] font-mono"
         />
-        <button onClick={saveJob} disabled={jobName.trim() === (hotel.job_name ?? '')} className="nex-btn-primary">
+        <button onClick={saveJob} disabled={jobName.trim() === (hotel.job_name ?? '')} className="nexdev-btn-primary">
           {ui.btn_save}
         </button>
       </Row>
@@ -372,12 +372,12 @@ function OwnershipEditor({ hotel }: { hotel: Hotel }) {
             value={targetSource}
             onChange={(e) => setTargetSource(e.target.value)}
             placeholder={ui.own_assign_ph}
-            className="nex-input w-[110px] text-center font-mono tabular-nums"
+            className="nexdev-input w-[110px] text-center font-mono tabular-nums"
           />
           <button
             onClick={assign}
             disabled={!hotel.job_name || !targetSource}
-            className="nex-btn-primary"
+            className="nexdev-btn-primary"
             title={!hotel.job_name ? ui.own_assign_need_job : ''}
           >
             {ui.own_assign_btn}
@@ -390,10 +390,10 @@ function OwnershipEditor({ hotel }: { hotel: Hotel }) {
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden shadow-card">
-      <header className="px-4 py-3 border-b border-nex-border bg-nex-bg flex items-baseline justify-between gap-3">
-        <h3 className="nex-section-header">{title}</h3>
-        {subtitle && <p className="text-[13px] text-nex-muted font-normal normal-case tracking-normal truncate">{subtitle}</p>}
+    <section className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card overflow-hidden shadow-card">
+      <header className="px-4 py-3 border-b border-nexdev-border bg-nexdev-bg flex items-baseline justify-between gap-3">
+        <h3 className="nexdev-section-header">{title}</h3>
+        {subtitle && <p className="text-[13px] text-nexdev-muted font-normal normal-case tracking-normal truncate">{subtitle}</p>}
       </header>
       {children}
     </section>
@@ -416,12 +416,12 @@ function CoordRow({ label, coords, icon, primary, secondaryClick }: {
       </div>
       <div className="font-mono text-[14px] text-white tabular-nums">{fmtCoords(coords)}</div>
       <div className="flex gap-2 mt-1">
-        <button onClick={primary.onClick} className="nex-btn-primary flex-1">
+        <button onClick={primary.onClick} className="nexdev-btn-primary flex-1">
           {primary.label}
         </button>
         <button
           onClick={secondaryClick}
-          className="w-11 h-11 rounded-nex border border-nex-border-light bg-nex-elevated hover:bg-nex-active flex items-center justify-center text-nex-subtle hover:text-white transition-colors shrink-0"
+          className="w-11 h-11 rounded-nexdev border border-nexdev-border-light bg-nexdev-elevated hover:bg-nexdev-active flex items-center justify-center text-nexdev-subtle hover:text-white transition-colors shrink-0"
           title={ui.btn_teleport_title}
         >
           <FiNavigation className="w-4 h-4" />
@@ -451,28 +451,28 @@ function DescriptionEditor({ description, image, roomDescription, roomImage, onS
   const dirty = d !== description || im !== image || rd !== roomDescription || ri !== roomImage;
 
   return (
-    <div className="divide-y divide-nex-border">
+    <div className="divide-y divide-nexdev-border">
       <div className="px-4 py-3">
-        <label className="nex-label">{ui.lbl_hotel_desc}</label>
-        <textarea value={d} onChange={(e) => setD(e.target.value)} className="nex-input h-16 py-2 resize-none leading-snug" placeholder={ui.ph_hotel_desc} />
+        <label className="nexdev-label">{ui.lbl_hotel_desc}</label>
+        <textarea value={d} onChange={(e) => setD(e.target.value)} className="nexdev-input h-16 py-2 resize-none leading-snug" placeholder={ui.ph_hotel_desc} />
       </div>
       <div className="px-4 py-3">
-        <label className="nex-label">{ui.lbl_hotel_image}</label>
-        <input value={im} onChange={(e) => setIm(e.target.value)} className="nex-input" placeholder="https://…" />
+        <label className="nexdev-label">{ui.lbl_hotel_image}</label>
+        <input value={im} onChange={(e) => setIm(e.target.value)} className="nexdev-input" placeholder="https://…" />
       </div>
       <div className="px-4 py-3">
-        <label className="nex-label">{ui.lbl_room_desc}</label>
-        <textarea value={rd} onChange={(e) => setRd(e.target.value)} className="nex-input h-16 py-2 resize-none leading-snug" placeholder={ui.ph_room_desc} />
+        <label className="nexdev-label">{ui.lbl_room_desc}</label>
+        <textarea value={rd} onChange={(e) => setRd(e.target.value)} className="nexdev-input h-16 py-2 resize-none leading-snug" placeholder={ui.ph_room_desc} />
       </div>
       <div className="px-4 py-3">
-        <label className="nex-label">{ui.lbl_room_image}</label>
-        <input value={ri} onChange={(e) => setRi(e.target.value)} className="nex-input" placeholder="https://…" />
+        <label className="nexdev-label">{ui.lbl_room_image}</label>
+        <input value={ri} onChange={(e) => setRi(e.target.value)} className="nexdev-input" placeholder="https://…" />
       </div>
       <div className="px-4 py-3 flex justify-end">
         <button
           onClick={() => onSave({ description: d, image: im, room_description: rd, room_image: ri })}
           disabled={!dirty}
-          className="nex-btn-primary"
+          className="nexdev-btn-primary"
         >
           {dirty ? ui.btn_save_changes : ui.btn_no_changes}
         </button>
@@ -502,7 +502,7 @@ function BlipEditor({ blip, onSave }: { blip: BlipShape | null; onSave: (b: Blip
   const save = () => onSave(enabled ? { sprite, color, scale, label } : false);
 
   return (
-    <div className="divide-y divide-nex-border">
+    <div className="divide-y divide-nexdev-border">
       <Row label={ui.blip_show}>
         <Toggle value={enabled} onChange={setEnabled} />
       </Row>
@@ -510,22 +510,22 @@ function BlipEditor({ blip, onSave }: { blip: BlipShape | null; onSave: (b: Blip
       {enabled && (
         <>
           <Row label={ui.lbl_sprite}>
-            <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+            <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nexdev-input w-[110px] text-center tabular-nums" />
           </Row>
           <Row label={ui.lbl_color}>
-            <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+            <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nexdev-input w-[110px] text-center tabular-nums" />
           </Row>
           <Row label={ui.lbl_scale}>
-            <input type="number" step="0.1" value={scale} onChange={(e) => setScale(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+            <input type="number" step="0.1" value={scale} onChange={(e) => setScale(+e.target.value)} className="nexdev-input w-[110px] text-center tabular-nums" />
           </Row>
           <Row label={ui.lbl_label}>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input w-[220px]" placeholder={ui.ph_blip_label} />
+            <input value={label} onChange={(e) => setLabel(e.target.value)} className="nexdev-input w-[220px]" placeholder={ui.ph_blip_label} />
           </Row>
         </>
       )}
 
       <div className="px-4 py-3 flex justify-end">
-        <button onClick={save} className="nex-btn-primary">{ui.btn_save}</button>
+        <button onClick={save} className="nexdev-btn-primary">{ui.btn_save}</button>
       </div>
     </div>
   );
@@ -559,7 +559,7 @@ function PedEditor({ ped, onSave }: { ped: PedShape | null; onSave: (payload: an
   };
 
   return (
-    <div className="divide-y divide-nex-border">
+    <div className="divide-y divide-nexdev-border">
       <Row label={ui.ped_spawn}>
         <Toggle value={enabled} onChange={setEnabled} />
       </Row>
@@ -570,10 +570,10 @@ function PedEditor({ ped, onSave }: { ped: PedShape | null; onSave: (payload: an
             coords: `${ped.x.toFixed(1)}, ${ped.y.toFixed(1)}, ${ped.z.toFixed(1)}`,
             heading: ped.heading.toFixed(1),
           }) : undefined}>
-            <input value={hash} onChange={(e) => setHash(e.target.value)} className="nex-input w-[280px] font-mono text-[14px]" placeholder={ui.ph_ped_model} />
+            <input value={hash} onChange={(e) => setHash(e.target.value)} className="nexdev-input w-[280px] font-mono text-[14px]" placeholder={ui.ph_ped_model} />
           </Row>
           <div className="px-4 py-3">
-            <button onClick={captureHere} className="nex-btn w-full">
+            <button onClick={captureHere} className="nexdev-btn w-full">
               <FiMapPin className="w-4 h-4" />
               {ui.btn_set_ped_position}
             </button>
@@ -582,7 +582,7 @@ function PedEditor({ ped, onSave }: { ped: PedShape | null; onSave: (payload: an
       )}
 
       <div className="px-4 py-3 flex justify-end">
-        <button onClick={save} className="nex-btn-primary">{ui.btn_save}</button>
+        <button onClick={save} className="nexdev-btn-primary">{ui.btn_save}</button>
       </div>
     </div>
   );
@@ -600,9 +600,9 @@ function PricingEditor({ retailPrice, onSave }: { retailPrice: number; onSave: (
         value={v}
         min={0}
         onChange={(e) => setV(+e.target.value)}
-        className="nex-input w-[140px] text-center tabular-nums"
+        className="nexdev-input w-[140px] text-center tabular-nums"
       />
-      <button onClick={() => onSave(v)} disabled={v === retailPrice} className="nex-btn-primary">{ui.btn_save}</button>
+      <button onClick={() => onSave(v)} disabled={v === retailPrice} className="nexdev-btn-primary">{ui.btn_save}</button>
     </Row>
   );
 }
@@ -624,7 +624,7 @@ function InteriorEditor({ type, onSave }: { type: 'ipl' | 'mlo' | null; onSave: 
           ]}
         />
       </div>
-      <button onClick={() => onSave(v)} disabled={v === (type ?? '')} className="nex-btn-primary">{ui.btn_save}</button>
+      <button onClick={() => onSave(v)} disabled={v === (type ?? '')} className="nexdev-btn-primary">{ui.btn_save}</button>
     </Row>
   );
 }
@@ -642,10 +642,10 @@ function RoomsTab({ hotel, onAdd, onEdit }: { hotel: Hotel; onAdd: () => void; o
   return (
     <div className="space-y-5 animate-slide-up">
       <div className="flex items-center justify-between">
-        <button onClick={onAdd} className="nex-btn-primary">
+        <button onClick={onAdd} className="nexdev-btn-primary">
           <FiPlus className="w-4 h-4" /> {ui.btn_add_room}
         </button>
-        <div className="text-[14px] text-nex-muted">
+        <div className="text-[14px] text-nexdev-muted">
           {fmtJsx(ui.rooms_total_across, {
             count: <span className="font-mono tabular-nums text-white">{hotel.rooms.length}</span>,
             floors: <span className="font-mono tabular-nums text-white">{floors.length}</span>,
@@ -654,29 +654,29 @@ function RoomsTab({ hotel, onAdd, onEdit }: { hotel: Hotel; onAdd: () => void; o
       </div>
 
       {floors.length === 0 && (
-        <div className="rounded-nex border border-dashed border-nex-border-light bg-nex-surface p-12 text-center">
-          <div className="text-[15px] font-medium text-nex-subtle">{ui.rooms_empty_title}</div>
-          <div className="text-[14px] text-nex-muted mt-1">{ui.rooms_empty_sub}</div>
+        <div className="rounded-nexdev border border-dashed border-nexdev-border-light bg-nexdev-surface p-12 text-center">
+          <div className="text-[15px] font-medium text-nexdev-subtle">{ui.rooms_empty_title}</div>
+          <div className="text-[14px] text-nexdev-muted mt-1">{ui.rooms_empty_sub}</div>
         </div>
       )}
 
       {floors.map((f) => {
         const rooms = grouped.get(f)!.sort((a, b) => a.room_number - b.room_number);
         return (
-          <section key={f} className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden shadow-card">
-            <header className="px-4 py-3 border-b border-nex-border bg-nex-bg flex items-center justify-between">
+          <section key={f} className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card overflow-hidden shadow-card">
+            <header className="px-4 py-3 border-b border-nexdev-border bg-nexdev-bg flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center justify-center w-7 h-7 rounded-nex-sm bg-nex-elevated border border-nex-border-light font-mono text-[13px] font-bold tabular-nums text-white">
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-nexdev-sm bg-nexdev-elevated border border-nexdev-border-light font-mono text-[13px] font-bold tabular-nums text-white">
                   {f}
                 </span>
-                <h3 className="nex-section-header">{fmt(ui.floor_title, { floor: f })}</h3>
+                <h3 className="nexdev-section-header">{fmt(ui.floor_title, { floor: f })}</h3>
               </div>
-              <span className="text-[13px] text-nex-muted font-mono tabular-nums">
+              <span className="text-[13px] text-nexdev-muted font-mono tabular-nums">
                 {fmt(ui.rooms_count_badge, { count: rooms.length.toString().padStart(2, '0') })}
               </span>
             </header>
-            {/* gap-px + bg-nex-border behind = 1px hairlines between cells */}
-            <div className="grid grid-cols-3 gap-px bg-nex-border">
+            {/* gap-px + bg-nexdev-border behind = 1px hairlines between cells */}
+            <div className="grid grid-cols-3 gap-px bg-nexdev-border">
               {rooms.map((room) => (
                 <RoomCell key={room.id} room={room} onClick={() => onEdit(room.id)} />
               ))}
@@ -693,14 +693,14 @@ function RoomCell({ room, onClick }: { room: Room; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="text-left bg-nex-card hover:bg-nex-hover transition-colors p-3.5 group"
+      className="text-left bg-nexdev-card hover:bg-nexdev-hover transition-colors p-3.5 group"
     >
       <div className="flex items-center justify-between mb-2 gap-2">
         <span className="text-[15px] font-semibold text-white tracking-tight truncate">{room.label}</span>
         <span className="text-[14px] text-white font-semibold font-mono tabular-nums">${room.price}</span>
       </div>
-      <div className="font-mono text-[12px] text-nex-muted truncate mb-2.5">{fmtCoords(room.entry)}</div>
-      <div className="flex items-center gap-1.5 text-nex-dim">
+      <div className="font-mono text-[12px] text-nexdev-muted truncate mb-2.5">{fmtCoords(room.entry)}</div>
+      <div className="flex items-center gap-1.5 text-nexdev-dim">
         <Pip enabled={!!room.storage}  icon={<FiPackage className="w-3 h-3" />} title={ui.pip_storage} />
         <Pip enabled={!!room.clothing} icon={<FiUser    className="w-3 h-3" />} title={ui.pip_clothing} />
         <Pip enabled={!!room.safe}     icon={<FiLock    className="w-3 h-3" />} title={ui.pip_safe} />
@@ -715,10 +715,10 @@ function Pip({ enabled, icon, title }: { enabled: boolean; icon: React.ReactNode
     <span
       title={title}
       className={[
-        'inline-flex items-center justify-center w-6 h-6 rounded-nex-sm border transition-colors',
+        'inline-flex items-center justify-center w-6 h-6 rounded-nexdev-sm border transition-colors',
         enabled
-          ? 'bg-nex-active text-white border-nex-border-bright'
-          : 'bg-nex-elevated text-nex-dim border-nex-border-light',
+          ? 'bg-nexdev-active text-white border-nexdev-border-bright'
+          : 'bg-nexdev-elevated text-nexdev-dim border-nexdev-border-light',
       ].join(' ')}
     >
       {icon}
@@ -746,10 +746,10 @@ function ElevatorsTab({ hotel, onAskConfirm, onAskPrompt }: {
   return (
     <div className="space-y-5 animate-slide-up">
       <div className="flex items-center justify-between">
-        <button onClick={addElevator} className="nex-btn-primary">
+        <button onClick={addElevator} className="nexdev-btn-primary">
           <FiPlus className="w-4 h-4" /> {ui.btn_add_elevator}
         </button>
-        <div className="text-[14px] text-nex-muted">
+        <div className="text-[14px] text-nexdev-muted">
           {fmtJsx(ui.elev_count, {
             count: <span className="font-mono tabular-nums text-white">{hotel.elevators.length}</span>,
           })}
@@ -757,9 +757,9 @@ function ElevatorsTab({ hotel, onAskConfirm, onAskPrompt }: {
       </div>
 
       {hotel.elevators.length === 0 && (
-        <div className="rounded-nex border border-dashed border-nex-border-light bg-nex-surface p-12 text-center">
-          <div className="text-[15px] font-medium text-nex-subtle">{ui.elev_empty_title}</div>
-          <div className="text-[14px] text-nex-muted mt-1">
+        <div className="rounded-nexdev border border-dashed border-nexdev-border-light bg-nexdev-surface p-12 text-center">
+          <div className="text-[15px] font-medium text-nexdev-subtle">{ui.elev_empty_title}</div>
+          <div className="text-[14px] text-nexdev-muted mt-1">
             {ui.elev_empty_sub}
           </div>
         </div>
@@ -800,30 +800,30 @@ function ElevatorCard({ hotel, elevator, onAskConfirm, onAskPrompt }: {
   });
 
   return (
-    <section className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden shadow-card">
-      <header className="px-4 py-3 border-b border-nex-border bg-nex-bg flex items-center justify-between">
+    <section className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card overflow-hidden shadow-card">
+      <header className="px-4 py-3 border-b border-nexdev-border bg-nexdev-bg flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center justify-center w-7 h-7 rounded-nex-sm bg-nex-elevated border border-nex-border-light text-white">
+          <span className="inline-flex items-center justify-center w-7 h-7 rounded-nexdev-sm bg-nexdev-elevated border border-nexdev-border-light text-white">
             <FiArrowUp className="w-3.5 h-3.5" />
           </span>
           <h3 className="text-[14px] font-semibold text-white tracking-tight">{elevator.name}</h3>
-          <span className="text-[13px] text-nex-muted font-mono tabular-nums">
+          <span className="text-[13px] text-nexdev-muted font-mono tabular-nums">
             {fmt(ui.elev_stops_count, { count: elevator.stops.length.toString().padStart(2, '0') })}
           </span>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={renameElevator} className="nex-btn-ghost p-1.5" title={ui.btn_rename_title}>
+          <button onClick={renameElevator} className="nexdev-btn-ghost p-1.5" title={ui.btn_rename_title}>
             <FiEdit2 className="w-3.5 h-3.5" />
           </button>
-          <button onClick={deleteElevator} className="nex-btn-ghost p-1.5 hover:text-nex-danger" title={ui.elev_delete_title}>
+          <button onClick={deleteElevator} className="nexdev-btn-ghost p-1.5 hover:text-nexdev-danger" title={ui.elev_delete_title}>
             <FiTrash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </header>
 
-      <div className="divide-y divide-nex-border">
+      <div className="divide-y divide-nexdev-border">
         {elevator.stops.length === 0 && (
-          <div className="px-4 py-6 text-center text-[14px] text-nex-muted italic">
+          <div className="px-4 py-6 text-center text-[14px] text-nexdev-muted italic">
             {ui.stops_empty}
           </div>
         )}
@@ -832,8 +832,8 @@ function ElevatorCard({ hotel, elevator, onAskConfirm, onAskPrompt }: {
         ))}
       </div>
 
-      <footer className="px-4 py-3 border-t border-nex-border bg-nex-bg">
-        <button onClick={addStop} className="nex-btn w-full">
+      <footer className="px-4 py-3 border-t border-nexdev-border bg-nexdev-bg">
+        <button onClick={addStop} className="nexdev-btn w-full">
           <FiPlus className="w-4 h-4" /> {ui.btn_add_stop_full}
         </button>
       </footer>
@@ -865,18 +865,18 @@ function StopRow({ hotel, elevator, stop, onAskConfirm, onAskPrompt }: {
   );
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 min-h-[60px] hover:bg-nex-hover transition-colors">
-      <span className="font-mono text-[12px] text-nex-dim tabular-nums w-6 text-right">{stop.sort_order}</span>
+    <div className="flex items-center gap-3 px-4 py-2.5 min-h-[60px] hover:bg-nexdev-hover transition-colors">
+      <span className="font-mono text-[12px] text-nexdev-dim tabular-nums w-6 text-right">{stop.sort_order}</span>
       <div className="flex-1 min-w-0">
         <div className="text-[15px] font-medium text-white tracking-tight truncate">{stop.label}</div>
-        <div className="font-mono text-[12px] text-nex-muted truncate">
+        <div className="font-mono text-[12px] text-nexdev-muted truncate">
           {fmtCoords(stop.coords)}
         </div>
       </div>
-      <button onClick={teleport}  className="nex-btn-ghost p-1.5" title={ui.btn_teleport_title}><FiNavigation className="w-3.5 h-3.5" /></button>
-      <button onClick={moveHere}  className="nex-btn-ghost p-1.5" title={ui.stop_move_title}><FiMapPin    className="w-3.5 h-3.5" /></button>
-      <button onClick={rename}    className="nex-btn-ghost p-1.5" title={ui.btn_rename_title}><FiEdit2 className="w-3.5 h-3.5" /></button>
-      <button onClick={del}       className="nex-btn-ghost p-1.5 hover:text-nex-danger" title={ui.btn_delete}><FiTrash2 className="w-3.5 h-3.5" /></button>
+      <button onClick={teleport}  className="nexdev-btn-ghost p-1.5" title={ui.btn_teleport_title}><FiNavigation className="w-3.5 h-3.5" /></button>
+      <button onClick={moveHere}  className="nexdev-btn-ghost p-1.5" title={ui.stop_move_title}><FiMapPin    className="w-3.5 h-3.5" /></button>
+      <button onClick={rename}    className="nexdev-btn-ghost p-1.5" title={ui.btn_rename_title}><FiEdit2 className="w-3.5 h-3.5" /></button>
+      <button onClick={del}       className="nexdev-btn-ghost p-1.5 hover:text-nexdev-danger" title={ui.btn_delete}><FiTrash2 className="w-3.5 h-3.5" /></button>
     </div>
   );
 }

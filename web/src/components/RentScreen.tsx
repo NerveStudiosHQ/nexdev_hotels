@@ -151,7 +151,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
       transition={{ duration: 0.14, ease: 'easeOut' }}
     >
       <motion.div
-        className="nex-glass relative w-[min(1180px,calc(92vw/var(--ui-scale)))] h-[min(800px,calc(90vh/var(--ui-scale)))] flex flex-col rounded-[12px] overflow-hidden"
+        className="nexdev-glass relative w-[min(1180px,calc(92vw/var(--ui-scale)))] h-[min(800px,calc(90vh/var(--ui-scale)))] flex flex-col rounded-[12px] overflow-hidden"
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
         animate={{
           opacity: modalDepth > 0 ? 0 : 1,
@@ -171,7 +171,7 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0 bg-nex-bg" />
+            <div className="absolute inset-0 bg-nexdev-bg" />
           )}
           {/* Scrim over the photo fading into the solid panel surface below */}
           <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(26,27,30,0.4) 0%, rgba(26,27,30,0.75) 55%, #1a1b1e 100%)' }} />
@@ -187,20 +187,20 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                     () => { void fetchNui('rentBuyHotel'); },
                     { confirmLabel: fmt(ui.confirm_buy_label, { price: hotel.retail_price.toLocaleString() }) },
                   )}
-                  className="nex-btn-primary h-9 px-3 text-[13px]"
+                  className="nexdev-btn-primary h-9 px-3 text-[13px]"
                   title={fmt(ui.buy_for_sale_title, { job: hotel.job_name ?? '' })}
                 >
                   <FiShoppingCart className="w-3.5 h-3.5" />
                   {fmt(ui.btn_buy, { price: hotel.retail_price.toLocaleString() })}
                 </motion.button>
               )}
-              <button onClick={() => fetchNui('rentRecovery')} className="nex-btn h-9 px-3 text-[13px]" title={ui.btn_recovery_title}>
+              <button onClick={() => fetchNui('rentRecovery')} className="nexdev-btn h-9 px-3 text-[13px]" title={ui.btn_recovery_title}>
                 <FiArchive className="w-3.5 h-3.5" />
                 {ui.btn_recovery}
               </button>
               <motion.button
                 whileTap={{ scale: 0.9 }} transition={spring} onClick={onClose}
-                className="w-11 h-11 rounded-nex border border-nex-border-light bg-nex-card hover:bg-nex-hover hover:border-nex-border-bright flex items-center justify-center text-nex-subtle hover:text-white transition-colors"
+                className="w-11 h-11 rounded-nexdev border border-nexdev-border-light bg-nexdev-card hover:bg-nexdev-hover hover:border-nexdev-border-bright flex items-center justify-center text-nexdev-subtle hover:text-white transition-colors"
               >
                 <FiX className="w-4 h-4" />
               </motion.button>
@@ -215,8 +215,8 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                 >
                   {hotel.name}
                 </motion.h2>
-                <p className="text-[14px] text-nex-subtle mt-2 flex items-center gap-1.5">
-                  <FiHome className="w-3 h-3 text-nex-accent-soft" /> {ui.rent_subtitle}
+                <p className="text-[14px] text-nexdev-subtle mt-2 flex items-center gap-1.5">
+                  <FiHome className="w-3 h-3 text-nexdev-accent-soft" /> {ui.rent_subtitle}
                 </p>
               </div>
 
@@ -255,9 +255,9 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
 
         {/* Floor pills */}
         {floors.length > 0 && (
-          <div className="px-5 py-2.5 border-b border-nex-border bg-nex-bg flex items-center gap-2">
+          <div className="px-5 py-2.5 border-b border-nexdev-border bg-nexdev-bg flex items-center gap-2">
             <button onClick={() => stepFloor(-1)} disabled={floors.indexOf(activeFloor) === 0}
-              className="nex-btn-ghost p-1.5 disabled:opacity-30">
+              className="nexdev-btn-ghost p-1.5 disabled:opacity-30">
               <FiChevronLeft className="w-3.5 h-3.5" />
             </button>
             <div className="flex-1 flex items-center gap-1 overflow-x-auto">
@@ -268,26 +268,26 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
                 return (
                   <button key={f} onClick={() => setActiveFloor(f)}
                     className={[
-                      'flex-shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-nex text-[14px] font-semibold transition-all',
+                      'flex-shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-nexdev text-[14px] font-semibold transition-all',
                       active
-                        ? 'bg-white text-accent-fg shadow-[0_0_0_1px_rgb(var(--nex-accent-rgb)_/_0.30),0_4px_10px_-2px_rgb(var(--nex-accent-rgb)_/_0.18)]'
-                        : 'bg-nex-elevated text-nex-text border border-nex-border hover:bg-nex-hover hover:border-nex-border-light',
+                        ? 'bg-white text-accent-fg shadow-[0_0_0_1px_rgb(var(--nexdev-accent-rgb)_/_0.30),0_4px_10px_-2px_rgb(var(--nexdev-accent-rgb)_/_0.18)]'
+                        : 'bg-nexdev-elevated text-nexdev-text border border-nexdev-border hover:bg-nexdev-hover hover:border-nexdev-border-light',
                     ].join(' ')}>
                     <span>{ui.floor_label} {f}</span>
                     <span className={[
                       'font-mono tabular-nums text-[12px] px-1.5 py-px rounded',
-                      active ? 'bg-black/15 text-accent-fg' : avail === 0 ? 'bg-nex-danger-dim text-nex-danger' : 'bg-nex-active text-white',
+                      active ? 'bg-black/15 text-accent-fg' : avail === 0 ? 'bg-nexdev-danger-dim text-nexdev-danger' : 'bg-nexdev-active text-white',
                     ].join(' ')}>{avail}/{list.length}</span>
                   </button>
                 );
               })}
             </div>
             <button onClick={() => stepFloor(1)} disabled={floors.indexOf(activeFloor) === floors.length - 1}
-              className="nex-btn-ghost p-1.5 disabled:opacity-30">
+              className="nexdev-btn-ghost p-1.5 disabled:opacity-30">
               <FiChevronRight className="w-3.5 h-3.5" />
             </button>
-            <span className="w-px h-4 bg-nex-border mx-1" />
-            <label className="inline-flex items-center gap-1.5 text-[13px] text-nex-text cursor-pointer flex-shrink-0">
+            <span className="w-px h-4 bg-nexdev-border mx-1" />
+            <label className="inline-flex items-center gap-1.5 text-[13px] text-nexdev-text cursor-pointer flex-shrink-0">
               <input type="checkbox" checked={hideOccupied} onChange={(e) => setHideOccupied(e.target.checked)} />
               <span>{ui.hide_occupied}</span>
             </label>
@@ -318,10 +318,10 @@ export function RentScreen({ hotel, occupancy, rentals, rentLimits, ownershipEna
           )}
         </div>
 
-        <footer className="px-5 py-2.5 border-t border-nex-border bg-nex-bg rounded-b-[12px] flex items-center justify-between text-[13px] text-nex-muted">
+        <footer className="px-5 py-2.5 border-t border-nexdev-border bg-nexdev-bg rounded-b-[12px] flex items-center justify-between text-[13px] text-nexdev-muted">
           <div className="flex items-center gap-3">
-            <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">←</span> <span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">→</span> {ui.footer_floor}</span>
-            <span><span className="font-mono bg-nex-elevated px-1.5 py-0.5 rounded text-nex-text">Esc</span> {ui.footer_close}</span>
+            <span><span className="font-mono bg-nexdev-elevated px-1.5 py-0.5 rounded text-nexdev-text">←</span> <span className="font-mono bg-nexdev-elevated px-1.5 py-0.5 rounded text-nexdev-text">→</span> {ui.footer_floor}</span>
+            <span><span className="font-mono bg-nexdev-elevated px-1.5 py-0.5 rounded text-nexdev-text">Esc</span> {ui.footer_close}</span>
           </div>
           <div>
             {atHotelLimit
@@ -434,17 +434,17 @@ function KeyManagerModal({
       }`}
     >
       <div className="absolute inset-0 bg-black/75" onMouseDown={(e) => e.target === e.currentTarget && onClose()} />
-      <div className="relative w-[520px] nex-glass rounded-nex-lg animate-scale-in overflow-hidden">
-        <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
+      <div className="relative w-[520px] nexdev-glass rounded-nexdev-lg animate-scale-in overflow-hidden">
+        <header className="px-5 py-3.5 border-b border-nexdev-border bg-nexdev-bg flex items-center justify-between">
           <div>
             <h3 className="text-[16px] font-semibold text-white tracking-tight">{ui.keys_title}</h3>
-            <p className="text-[13px] text-nex-muted mt-0.5">{room.label}</p>
+            <p className="text-[13px] text-nexdev-muted mt-0.5">{room.label}</p>
           </div>
-          <button onClick={onClose} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
+          <button onClick={onClose} className="nexdev-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
 
         <div className="p-5">
-          <label className="nex-label">{ui.keys_player_id}</label>
+          <label className="nexdev-label">{ui.keys_player_id}</label>
           <div className="flex gap-2">
             <input
               type="number"
@@ -453,20 +453,20 @@ function KeyManagerModal({
               onChange={(e) => setPlayerId(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void giveKey(); }}
               placeholder={ui.keys_player_id_ph}
-              className="nex-input flex-1 font-mono tabular-nums"
+              className="nexdev-input flex-1 font-mono tabular-nums"
               autoFocus
             />
-            <button onClick={giveKey} disabled={busy} className="nex-btn-primary px-4">
+            <button onClick={giveKey} disabled={busy} className="nexdev-btn-primary px-4">
               <FiKey className="w-3.5 h-3.5" /> {ui.keys_give}
             </button>
           </div>
 
           {message && (
             <div className={[
-              'mt-3 px-3 py-2 rounded-nex border text-[14px]',
+              'mt-3 px-3 py-2 rounded-nexdev border text-[14px]',
               message.type === 'success'
-                ? 'bg-nex-card border-nex-border-bright text-nex-bright'
-                : 'bg-nex-danger-dim border-[#4a2a2d] text-nex-danger',
+                ? 'bg-nexdev-card border-nexdev-border-bright text-nexdev-bright'
+                : 'bg-nexdev-danger-dim border-[#4a2a2d] text-nexdev-danger',
             ].join(' ')}>
               {message.text}
             </div>
@@ -474,31 +474,31 @@ function KeyManagerModal({
 
           <div className="mt-5">
             <div className="flex items-center justify-between mb-2">
-              <div className="nex-section-header">{ui.keys_active}</div>
-              <button onClick={() => { void onRefresh(); }} disabled={loading || busy} className="nex-btn-ghost text-[13px]">
+              <div className="nexdev-section-header">{ui.keys_active}</div>
+              <button onClick={() => { void onRefresh(); }} disabled={loading || busy} className="nexdev-btn-ghost text-[13px]">
                 {ui.keys_refresh}
               </button>
             </div>
 
-            <div className="rounded-nex border border-nex-border bg-nex-card overflow-hidden">
+            <div className="rounded-nexdev border border-nexdev-border bg-nexdev-card overflow-hidden">
               {loading ? (
-                <div className="px-4 py-6 text-center text-[14px] text-nex-muted">{ui.keys_loading}</div>
+                <div className="px-4 py-6 text-center text-[14px] text-nexdev-muted">{ui.keys_loading}</div>
               ) : keys.length === 0 ? (
-                <div className="px-4 py-6 text-center text-[14px] text-nex-muted">{ui.keys_none}</div>
+                <div className="px-4 py-6 text-center text-[14px] text-nexdev-muted">{ui.keys_none}</div>
               ) : (
                 keys.map((key) => (
-                  <div key={key.identifier} className="px-4 py-3 border-b border-nex-border last:border-b-0 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-md bg-nex-elevated border border-nex-border-light flex items-center justify-center text-nex-bright">
+                  <div key={key.identifier} className="px-4 py-3 border-b border-nexdev-border last:border-b-0 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-md bg-nexdev-elevated border border-nexdev-border-light flex items-center justify-center text-nexdev-bright">
                       <FiUser className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-[15px] font-semibold text-white truncate">{key.name || ui.keys_unknown_player}</div>
-                      <div className="text-[12px] text-nex-muted font-mono truncate">{key.identifier}</div>
+                      <div className="text-[12px] text-nexdev-muted font-mono truncate">{key.identifier}</div>
                     </div>
-                    <span className={['text-[12px] font-semibold', key.online ? 'text-nex-bright' : 'text-nex-muted'].join(' ')}>
+                    <span className={['text-[12px] font-semibold', key.online ? 'text-nexdev-bright' : 'text-nexdev-muted'].join(' ')}>
                       {key.online ? ui.keys_online : ui.keys_offline}
                     </span>
-                    <button onClick={() => { void removeKey(key.identifier); }} disabled={busy} className="nex-btn-danger h-9 px-3 text-[13px]">
+                    <button onClick={() => { void removeKey(key.identifier); }} disabled={busy} className="nexdev-btn-danger h-9 px-3 text-[13px]">
                       {ui.keys_remove}
                     </button>
                   </div>
@@ -537,8 +537,8 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
   return (
     <div
       className={[
-        'px-5 py-2.5 border-b border-nex-border flex items-center gap-3 text-[14px] text-nex-bright transition-colors duration-300',
-        justUpdated ? 'bg-nex-active' : 'bg-nex-card',
+        'px-5 py-2.5 border-b border-nexdev-border flex items-center gap-3 text-[14px] text-nexdev-bright transition-colors duration-300',
+        justUpdated ? 'bg-nexdev-active' : 'bg-nexdev-card',
       ].join(' ')}
     >
       <FiCheck className="w-3.5 h-3.5 flex-shrink-0" />
@@ -550,7 +550,7 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
             <span
               className={[
                 'font-mono font-semibold tabular-nums transition-colors duration-300',
-                justUpdated ? 'text-white' : 'text-nex-bright',
+                justUpdated ? 'text-white' : 'text-nexdev-bright',
               ].join(' ')}
             >
               {remaining}
@@ -559,13 +559,13 @@ function RentalBanner({ room, expiresAt, onExtend, onManageKeys, onCheckout }:
           </>
         )}
       </span>
-      <button onClick={onExtend} className="nex-btn-primary h-9 px-3 text-[13px]">
+      <button onClick={onExtend} className="nexdev-btn-primary h-9 px-3 text-[13px]">
         <FiClock className="w-3 h-3" /> {ui.btn_extend}
       </button>
-      <button onClick={onManageKeys} className="nex-btn h-9 px-3 text-[13px]">
+      <button onClick={onManageKeys} className="nexdev-btn h-9 px-3 text-[13px]">
         <FiKey className="w-3 h-3" /> {ui.btn_keys}
       </button>
-      <button onClick={onCheckout} className="nex-btn-danger h-9 px-3 text-[13px]">
+      <button onClick={onCheckout} className="nexdev-btn-danger h-9 px-3 text-[13px]">
         <FiLogOut className="w-3 h-3" /> {ui.btn_checkout}
       </button>
     </div>
@@ -611,21 +611,21 @@ function DaysPickerModal({
       }`}
     >
       <div className="absolute inset-0 bg-black/75" onMouseDown={(e) => e.target === e.currentTarget && onCancel()} />
-      <div className="relative w-[440px] nex-glass rounded-nex-lg animate-scale-in overflow-hidden">
-        <header className="px-5 py-3.5 border-b border-nex-border bg-nex-bg flex items-center justify-between">
+      <div className="relative w-[440px] nexdev-glass rounded-nexdev-lg animate-scale-in overflow-hidden">
+        <header className="px-5 py-3.5 border-b border-nexdev-border bg-nexdev-bg flex items-center justify-between">
           <div>
             <h3 className="text-[16px] font-semibold text-white tracking-tight">{title}</h3>
-            <p className="text-[13px] text-nex-muted mt-0.5">{subtitle}</p>
+            <p className="text-[13px] text-nexdev-muted mt-0.5">{subtitle}</p>
           </div>
-          <button onClick={onCancel} className="nex-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
+          <button onClick={onCancel} className="nexdev-btn-ghost p-1.5"><FiX className="w-4 h-4" /></button>
         </header>
 
         <div className="p-5">
-          <label className="nex-label">{ui.days_question}</label>
+          <label className="nexdev-label">{ui.days_question}</label>
           <div className="flex items-stretch gap-2">
             <button
               onClick={() => setDays((d) => clamp(d - 1))}
-              className="nex-btn px-3"
+              className="nexdev-btn px-3"
               disabled={days <= MIN_DAYS}
             >
               <FiMinus className="w-3.5 h-3.5" />
@@ -634,11 +634,11 @@ function DaysPickerModal({
               type="number" min={MIN_DAYS} max={MAX_DAYS}
               value={days}
               onChange={(e) => setDays(clamp(+e.target.value))}
-              className="nex-input flex-1 text-center text-[17px] font-semibold tabular-nums"
+              className="nexdev-input flex-1 text-center text-[17px] font-semibold tabular-nums"
             />
             <button
               onClick={() => setDays((d) => clamp(d + 1))}
-              className="nex-btn px-3"
+              className="nexdev-btn px-3"
               disabled={days >= MAX_DAYS}
             >
               <FiPlus className="w-3.5 h-3.5" />
@@ -650,8 +650,8 @@ function DaysPickerModal({
             {[1, 3, 7, 14, 30].map((d) => (
               <button key={d} onClick={() => setDays(d)}
                 className={[
-                  'flex-1 h-9 rounded-nex text-[13px] font-mono tabular-nums transition-colors',
-                  days === d ? 'bg-white text-accent-fg' : 'bg-nex-elevated text-nex-subtle hover:bg-nex-hover',
+                  'flex-1 h-9 rounded-nexdev text-[13px] font-mono tabular-nums transition-colors',
+                  days === d ? 'bg-white text-accent-fg' : 'bg-nexdev-elevated text-nexdev-subtle hover:bg-nexdev-hover',
                 ].join(' ')}>
                 {d}d
               </button>
@@ -659,7 +659,7 @@ function DaysPickerModal({
           </div>
 
           {/* Summary */}
-          <div className="mt-4 rounded-nex border border-nex-border bg-nex-card divide-y divide-nex-border">
+          <div className="mt-4 rounded-nexdev border border-nexdev-border bg-nexdev-card divide-y divide-nexdev-border">
             <SumRow k={ui.days_per_night_row} v={`$${pricePerNight.toLocaleString()}`} />
             <SumRow k={fmt(ui.days_count_row, { days })} v={`$${total.toLocaleString()}`} highlight />
             <SumRow
@@ -670,9 +670,9 @@ function DaysPickerModal({
 
         </div>
 
-        <div className="px-5 py-3.5 border-t border-nex-border bg-nex-bg flex gap-2">
-          <button onClick={onCancel} className="nex-btn flex-1">{ui.btn_cancel}</button>
-          <button onClick={() => onConfirm(days)} className="nex-btn-primary flex-1">
+        <div className="px-5 py-3.5 border-t border-nexdev-border bg-nexdev-bg flex gap-2">
+          <button onClick={onCancel} className="nexdev-btn flex-1">{ui.btn_cancel}</button>
+          <button onClick={() => onConfirm(days)} className="nexdev-btn-primary flex-1">
             {fmt(ui.confirm_for_amount, { label: confirmLabel, total: total.toLocaleString() })}
           </button>
         </div>
@@ -685,8 +685,8 @@ function DaysPickerModal({
 function SumRow({ k, v, highlight }: { k: string; v: string; highlight?: boolean }) {
   return (
     <div className="px-3.5 py-2.5 flex items-center justify-between text-[14px]">
-      <span className="text-nex-muted">{k}</span>
-      <span className={`font-mono tabular-nums ${highlight ? 'text-nex-bright text-[15px] font-bold' : 'text-nex-text'}`}>{v}</span>
+      <span className="text-nexdev-muted">{k}</span>
+      <span className={`font-mono tabular-nums ${highlight ? 'text-nexdev-bright text-[15px] font-bold' : 'text-nexdev-text'}`}>{v}</span>
     </div>
   );
 }
@@ -695,14 +695,14 @@ function SumRow({ k, v, highlight }: { k: string; v: string; highlight?: boolean
 function HeroStat({ label, value, total, tone }: {
   label: string; value: number; total: number; tone: 'good' | 'warn' | 'muted';
 }) {
-  const color = { good: 'text-nex-bright', warn: 'text-nex-danger', muted: 'text-nex-subtle' }[tone];
+  const color = { good: 'text-nexdev-bright', warn: 'text-nexdev-danger', muted: 'text-nexdev-subtle' }[tone];
   const shown = useCountUp(value, 300);
   return (
-    <div className="nex-card rounded-nex px-3.5 py-2 min-w-[82px] text-center">
-      <div className="text-[12px] font-semibold text-nex-muted">{label}</div>
+    <div className="nexdev-card rounded-nexdev px-3.5 py-2 min-w-[82px] text-center">
+      <div className="text-[12px] font-semibold text-nexdev-muted">{label}</div>
       <div className="flex items-baseline justify-center gap-1 mt-1">
         <span className={`text-[24px] font-extrabold tabular-nums leading-none ${color}`}>{shown}</span>
-        <span className="text-[12px] text-nex-dim">/{total}</span>
+        <span className="text-[12px] text-nexdev-dim">/{total}</span>
       </div>
     </div>
   );
@@ -713,9 +713,9 @@ function HeroPrice({ min, max }: { min: number; max: number }) {
   const has = min !== Infinity && max !== 0;
   const same = min === max;
   return (
-    <div className="nex-card rounded-nex px-3.5 py-2 min-w-[92px] text-center">
-      <div className="text-[12px] font-semibold text-nex-muted">{has && !same ? ui.price_from : ui.price_label}</div>
-      <div className="text-[20px] font-extrabold tabular-nums text-nex-bright leading-none mt-1">
+    <div className="nexdev-card rounded-nexdev px-3.5 py-2 min-w-[92px] text-center">
+      <div className="text-[12px] font-semibold text-nexdev-muted">{has && !same ? ui.price_from : ui.price_label}</div>
+      <div className="text-[20px] font-extrabold tabular-nums text-nexdev-bright leading-none mt-1">
         {has ? `$${min.toLocaleString()}` : '—'}
       </div>
     </div>
@@ -742,18 +742,18 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
       disabled={disabled}
       whileTap={disabled ? undefined : { scale: 0.97 }}
       className={[
-        'group relative text-left rounded-nex border p-3 min-h-[108px] will-change-transform overflow-hidden flex flex-col',
+        'group relative text-left rounded-nexdev border p-3 min-h-[108px] will-change-transform overflow-hidden flex flex-col',
         owned
-          ? 'bg-nex-hover border-nex-border-bright cursor-default gap-1.5'
+          ? 'bg-nexdev-hover border-nexdev-border-bright cursor-default gap-1.5'
           : taken
-            ? 'bg-nex-danger-dim border-[#4a2a2d] cursor-not-allowed'
+            ? 'bg-nexdev-danger-dim border-[#4a2a2d] cursor-not-allowed'
             : blocked
-              ? 'bg-nex-card border-nex-border-light opacity-50 cursor-not-allowed gap-1.5'
-              : 'nex-card border-nex-border-light hover:border-nex-border-bright hover:bg-nex-hover cursor-pointer gap-1.5',
+              ? 'bg-nexdev-card border-nexdev-border-light opacity-50 cursor-not-allowed gap-1.5'
+              : 'nexdev-card border-nexdev-border-light hover:border-nexdev-border-bright hover:bg-nexdev-hover cursor-pointer gap-1.5',
       ].join(' ')}
       style={
         owned
-          ? { boxShadow: 'inset 0 0 0 1px rgb(var(--nex-accent-rgb) / 0.35)' }
+          ? { boxShadow: 'inset 0 0 0 1px rgb(var(--nexdev-accent-rgb) / 0.35)' }
           : !disabled
             ? { boxShadow: '0 14px 30px -18px rgba(0,0,0,0.8)' }
             : undefined
@@ -761,9 +761,9 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
     >
       {owned ? (
         <>
-          <div className="relative z-10 text-[14px] font-semibold text-nex-bright truncate">{room.label}</div>
+          <div className="relative z-10 text-[14px] font-semibold text-nexdev-bright truncate">{room.label}</div>
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-1.5">
-            <span className="w-10 h-10 rounded-full flex items-center justify-center border border-nex-border-bright bg-nex-active">
+            <span className="w-10 h-10 rounded-full flex items-center justify-center border border-nexdev-border-bright bg-nexdev-active">
               <FiKey className="w-4 h-4 text-white" />
             </span>
             <span className="text-[12px] font-bold text-white tracking-[0.04em]">{ui.tile_yours}</span>
@@ -772,7 +772,7 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
       ) : taken ? (
         <>
           {/* faint diagonal hazard texture + corner glow */}
-          <span aria-hidden className="absolute inset-0 rounded-nex pointer-events-none opacity-[0.09]"
+          <span aria-hidden className="absolute inset-0 rounded-nexdev pointer-events-none opacity-[0.09]"
             style={{ backgroundImage: 'repeating-linear-gradient(-45deg, #f87171 0px, #f87171 7px, transparent 7px, transparent 15px)' }} />
           <span aria-hidden className="absolute -top-7 -right-7 w-16 h-16 rounded-full pointer-events-none"
             style={{ background: 'radial-gradient(circle, rgba(248,113,113,0.32), transparent 70%)' }} />
@@ -786,29 +786,29 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
               transition={{ type: 'spring', stiffness: 700, damping: 30 }}
               className="w-10 h-10 rounded-full flex items-center justify-center border border-[#6e3a3e] bg-[#3a2528]"
             >
-              <FiLock className="w-4 h-4 text-nex-danger" />
+              <FiLock className="w-4 h-4 text-nexdev-danger" />
             </motion.span>
-            <span className="text-[12px] font-bold text-nex-danger tracking-[0.04em]">{ui.tile_occupied}</span>
+            <span className="text-[12px] font-bold text-nexdev-danger tracking-[0.04em]">{ui.tile_occupied}</span>
           </div>
         </>
       ) : (
         <>
           {/* Top-right available badge */}
-          <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10 bg-nex-active text-white group-hover:bg-white group-hover:text-accent-fg transition-colors">
+          <span className="absolute top-2 right-2 inline-flex items-center justify-center w-5 h-5 rounded z-10 bg-nexdev-active text-white group-hover:bg-white group-hover:text-accent-fg transition-colors">
             <FiCheck className="w-2.5 h-2.5" />
           </span>
 
-          <div className="text-[14px] font-semibold tracking-tight pr-7 truncate relative z-[5] text-nex-bright">
+          <div className="text-[14px] font-semibold tracking-tight pr-7 truncate relative z-[5] text-nexdev-bright">
             {room.label}
           </div>
-          <div className="text-[15px] font-bold tabular-nums relative z-[5] text-nex-bright">
-            ${room.price}<span className="text-[12px] text-nex-dim font-medium ml-0.5">{ui.per_night}</span>
+          <div className="text-[15px] font-bold tabular-nums relative z-[5] text-nexdev-bright">
+            ${room.price}<span className="text-[12px] text-nexdev-dim font-medium ml-0.5">{ui.per_night}</span>
           </div>
 
           {features.length > 0 ? (
-            <div className="flex items-center gap-1 text-nex-subtle">{features}</div>
+            <div className="flex items-center gap-1 text-nexdev-subtle">{features}</div>
           ) : (
-            <span className="text-[12px] text-nex-dim italic">{ui.tile_basic}</span>
+            <span className="text-[12px] text-nexdev-dim italic">{ui.tile_basic}</span>
           )}
         </>
       )}
@@ -818,9 +818,9 @@ function RoomTile({ room, taken, owned, blocked, onRent }: {
 
 function EmptyState({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="rounded-nex border border-dashed border-nex-border bg-nex-card/40 p-10 text-center">
-      <div className="text-[15px] font-medium text-nex-subtle">{title}</div>
-      <div className="text-[14px] text-nex-muted mt-1">{subtitle}</div>
+    <div className="rounded-nexdev border border-dashed border-nexdev-border bg-nexdev-card/40 p-10 text-center">
+      <div className="text-[15px] font-medium text-nexdev-subtle">{title}</div>
+      <div className="text-[14px] text-nexdev-muted mt-1">{subtitle}</div>
     </div>
   );
 }

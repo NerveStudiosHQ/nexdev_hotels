@@ -35,22 +35,22 @@ export function CreateHotelModal({ onClose, onCreate }: Props) {
       subtitle={ui.create_hotel_sub}
       onClose={onClose}
     >
-      <div className="rounded-nex bg-nex-card border border-nex-border-light p-3.5 mb-5 flex items-start gap-2.5">
+      <div className="rounded-nexdev bg-nexdev-card border border-nexdev-border-light p-3.5 mb-5 flex items-start gap-2.5">
         <FiMapPin className="w-4 h-4 text-white mt-0.5 flex-shrink-0" />
-        <p className="text-[13px] text-nex-subtle leading-relaxed">
+        <p className="text-[13px] text-nexdev-subtle leading-relaxed">
           {ui.create_hotel_info}
         </p>
       </div>
 
-      <div className="rounded-nex border border-nex-border-light bg-nex-card mb-5">
-        <div className="divide-y divide-nex-border">
+      <div className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card mb-5">
+        <div className="divide-y divide-nexdev-border">
           <Row label={ui.lbl_hotel_name}>
             <input
               autoFocus value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && submit()}
               placeholder={ui.ph_hotel_name}
-              className="nex-input w-[240px]"
+              className="nexdev-input w-[240px]"
             />
           </Row>
           <Row label={ui.create_hotel_blip}>
@@ -59,19 +59,19 @@ export function CreateHotelModal({ onClose, onCreate }: Props) {
           {withBlip && (
             <>
               <Row label={ui.lbl_sprite}>
-                <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+                <input type="number" value={sprite} onChange={(e) => setSprite(+e.target.value)} className="nexdev-input w-[120px] text-center tabular-nums" />
               </Row>
               <Row label={ui.lbl_color}>
-                <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nex-input w-[120px] text-center tabular-nums" />
+                <input type="number" value={color} onChange={(e) => setColor(+e.target.value)} className="nexdev-input w-[120px] text-center tabular-nums" />
               </Row>
             </>
           )}
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 -mx-5 -mb-5 px-5 py-3.5 border-t border-nex-border bg-nex-bg">
-        <button className="nex-btn" onClick={onClose}>{ui.btn_cancel}</button>
-        <button className="nex-btn-primary" disabled={!name.trim() || busy} onClick={submit}>
+      <div className="flex justify-end gap-2 -mx-5 -mb-5 px-5 py-3.5 border-t border-nexdev-border bg-nexdev-bg">
+        <button className="nexdev-btn" onClick={onClose}>{ui.btn_cancel}</button>
+        <button className="nexdev-btn-primary" disabled={!name.trim() || busy} onClick={submit}>
           {ui.mgmt_create_hotel}
         </button>
       </div>

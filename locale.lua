@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════
--- NEX Hotels — Localization
+-- NEX.dev Hotels — Localization
 -- ═══════════════════════════════════════════════════════════
 -- Loads locales/<Config.Locale>.json and exposes a global L(key, ...) used
 -- across the server and client. English (en) is always loaded as the fallback,

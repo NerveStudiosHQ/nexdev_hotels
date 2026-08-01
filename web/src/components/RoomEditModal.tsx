@@ -165,21 +165,21 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
         <div className="space-y-5 min-w-0">
           <div>
             <div className="px-1 mb-2">
-              <h4 className="nex-section-header">{ui.tab_details}</h4>
+              <h4 className="nexdev-section-header">{ui.tab_details}</h4>
             </div>
-            <div className="rounded-nex border border-nex-border-light bg-nex-card">
-              <div className="divide-y divide-nex-border">
+            <div className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card">
+              <div className="divide-y divide-nexdev-border">
                 <Row label={ui.lbl_label}>
-                  <input value={label} onChange={(e) => setLabel(e.target.value)} className="nex-input w-[210px]" />
+                  <input value={label} onChange={(e) => setLabel(e.target.value)} className="nexdev-input w-[210px]" />
                 </Row>
                 <Row label={ui.lbl_price}>
-                  <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+                  <input type="number" value={price} onChange={(e) => setPrice(+e.target.value)} className="nexdev-input w-[110px] text-center tabular-nums" />
                 </Row>
                 <Row label={ui.lbl_floor_num}>
-                  <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+                  <input type="number" value={floor} onChange={(e) => setFloor(+e.target.value)} className="nexdev-input w-[110px] text-center tabular-nums" />
                 </Row>
                 <Row label={ui.lbl_room_num}>
-                  <input type="number" value={roomNum} onChange={(e) => setRoomNum(+e.target.value)} className="nex-input w-[110px] text-center tabular-nums" />
+                  <input type="number" value={roomNum} onChange={(e) => setRoomNum(+e.target.value)} className="nexdev-input w-[110px] text-center tabular-nums" />
                 </Row>
               </div>
             </div>
@@ -187,14 +187,14 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
 
           <div>
             <div className="flex items-baseline justify-between px-1 mb-2">
-              <h4 className="nex-section-header">{ui.sec_doors}</h4>
-              <span className="text-[13px] text-nex-dim font-mono tabular-nums">{fmt(ui.doors_configured, { count: doors.length })}</span>
+              <h4 className="nexdev-section-header">{ui.sec_doors}</h4>
+              <span className="text-[13px] text-nexdev-dim font-mono tabular-nums">{fmt(ui.doors_configured, { count: doors.length })}</span>
             </div>
-            <div className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden">
-              <div className="divide-y divide-nex-border">
-                <div className="max-h-[132px] overflow-y-auto scrollbar-hide divide-y divide-nex-border">
+            <div className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card overflow-hidden">
+              <div className="divide-y divide-nexdev-border">
+                <div className="max-h-[132px] overflow-y-auto scrollbar-hide divide-y divide-nexdev-border">
                   {doors.length === 0 && (
-                    <div className="px-3.5 py-3 text-[13px] text-nex-dim italic">{ui.doors_none}</div>
+                    <div className="px-3.5 py-3 text-[13px] text-nexdev-dim italic">{ui.doors_none}</div>
                   )}
                   {doors.map((d, i) => {
                     const positioned = isDoorPos(d);
@@ -202,10 +202,10 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
                       <div key={i} className="flex items-center gap-2.5 px-3.5 py-2 min-h-[44px]">
                         <span
                           className={[
-                            'inline-flex items-center justify-center w-7 h-7 rounded-nex-sm border shrink-0',
+                            'inline-flex items-center justify-center w-7 h-7 rounded-nexdev-sm border shrink-0',
                             positioned
-                              ? 'bg-nex-active text-white border-nex-border-bright'
-                              : 'bg-nex-elevated text-nex-subtle border-nex-border-light',
+                              ? 'bg-nexdev-active text-white border-nexdev-border-bright'
+                              : 'bg-nexdev-elevated text-nexdev-subtle border-nexdev-border-light',
                           ].join(' ')}
                           title={positioned ? ui.door_title_coords : ui.door_title_prox}
                         >
@@ -215,9 +215,9 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
                           <div className="text-[13px] text-white font-mono tabular-nums truncate" title={formatDoor(d, ui)}>
                             {formatDoor(d, ui)}
                           </div>
-                          <div className="text-[12px] text-nex-muted">{doorKind(d, ui)}</div>
+                          <div className="text-[12px] text-nexdev-muted">{doorKind(d, ui)}</div>
                         </div>
-                        <button onClick={() => removeDoor(i)} className="nex-btn-ghost p-1.5 hover:text-nex-danger shrink-0" title={ui.keys_remove}>
+                        <button onClick={() => removeDoor(i)} className="nexdev-btn-ghost p-1.5 hover:text-nexdev-danger shrink-0" title={ui.keys_remove}>
                           <FiTrash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -230,13 +230,13 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
                     onChange={(e) => setManualDoor(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && addManualDoor()}
                     placeholder={ui.ph_door_model}
-                    className="nex-input font-mono text-[14px]"
+                    className="nexdev-input font-mono text-[14px]"
                   />
                   <div className="flex gap-1.5">
-                    <button onClick={addManualDoor} disabled={!manualDoor.trim()} className="nex-btn flex-1 h-10 text-[13px]">
+                    <button onClick={addManualDoor} disabled={!manualDoor.trim()} className="nexdev-btn flex-1 h-10 text-[13px]">
                       <FiPlus className="w-3.5 h-3.5" /> {ui.btn_add}
                     </button>
-                    <button onClick={pickDoor} disabled={pickingDoor} className="nex-btn-primary flex-1 h-10 text-[13px]">
+                    <button onClick={pickDoor} disabled={pickingDoor} className="nexdev-btn-primary flex-1 h-10 text-[13px]">
                       <FiCrosshair className="w-3.5 h-3.5" />
                       {pickingDoor ? ui.btn_aiming : ui.btn_pick_ingame}
                     </button>
@@ -244,15 +244,15 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
                 </div>
               </div>
             </div>
-            <p className="text-[13px] text-nex-muted mt-2 px-1 leading-relaxed">{ui.doors_help}</p>
+            <p className="text-[13px] text-nexdev-muted mt-2 px-1 leading-relaxed">{ui.doors_help}</p>
           </div>
         </div>
 
         {/* ── Right column: world coordinates ── */}
         <div className="min-w-0">
           <div className="flex items-baseline justify-between px-1 mb-2">
-            <h4 className="nex-section-header">{ui.sec_world_coords}</h4>
-            <span className="text-[13px] text-nex-dim font-mono tabular-nums">
+            <h4 className="nexdev-section-header">{ui.sec_world_coords}</h4>
+            <span className="text-[13px] text-nexdev-dim font-mono tabular-nums">
               {fmt(ui.coords_set_count, { set: setCount, total: COORD_FIELDS.length })}
               {pendingCount > 0 && (
                 <span className="ml-2 text-white">{fmt(ui.coords_pending, { count: pendingCount })}</span>
@@ -260,7 +260,7 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
             </span>
           </div>
 
-          <div className="rounded-nex border border-nex-border-light bg-nex-card overflow-hidden divide-y divide-nex-border">
+          <div className="rounded-nexdev border border-nexdev-border-light bg-nexdev-card overflow-hidden divide-y divide-nexdev-border">
             {COORD_FIELDS.map(({ field, labelKey, icon, descKey }) => {
               const saved = (room as any)[field] as Coords | Vec3 | undefined;
               const pendingCoord = pending[field];
@@ -284,7 +284,7 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
             })}
           </div>
 
-          <p className="text-[13px] text-nex-muted mt-2 px-1 leading-relaxed">
+          <p className="text-[13px] text-nexdev-muted mt-2 px-1 leading-relaxed">
             {fmtJsx(ui.coords_help, {
               pick: <span className="text-white">{ui.btn_pick}</span>,
               key_e: <span className="text-white">{ui.key_e}</span>,
@@ -296,13 +296,13 @@ export function RoomEditModal({ hotel, room, onClose, onSave, onAskDelete, onTel
       </div>
 
       {/* ─── Footer strip ──────────────────────────────────── */}
-      <div className="flex justify-between gap-2 -mx-5 -mb-5 mt-5 px-5 py-3.5 border-t border-nex-border bg-nex-bg">
-        <button className="nex-btn-danger" onClick={onAskDelete} disabled={busy}>
+      <div className="flex justify-between gap-2 -mx-5 -mb-5 mt-5 px-5 py-3.5 border-t border-nexdev-border bg-nexdev-bg">
+        <button className="nexdev-btn-danger" onClick={onAskDelete} disabled={busy}>
           <FiTrash2 className="w-3.5 h-3.5" /> {ui.btn_delete}
         </button>
         <div className="flex gap-2">
-          <button className="nex-btn" onClick={onClose}>{ui.btn_cancel}</button>
-          <button className="nex-btn-primary" onClick={save} disabled={busy}>
+          <button className="nexdev-btn" onClick={onClose}>{ui.btn_cancel}</button>
+          <button className="nexdev-btn-primary" onClick={save} disabled={busy}>
             {ui.btn_save_changes}{pendingCount > 0 && ` (${pendingCount})`}
           </button>
         </div>
@@ -336,16 +336,16 @@ function CoordRow({
     <div
       className={[
         'flex items-center gap-3 px-3.5 py-2 min-h-[60px] transition-colors',
-        hasPending ? 'bg-nex-hover' : '',
+        hasPending ? 'bg-nexdev-hover' : '',
       ].join(' ')}
     >
       <span className={[
-        'inline-flex items-center justify-center w-9 h-9 rounded-nex-sm border transition-colors shrink-0',
+        'inline-flex items-center justify-center w-9 h-9 rounded-nexdev-sm border transition-colors shrink-0',
         hasPending
           ? 'bg-white text-accent-fg border-white'
           : has
-            ? 'bg-nex-active text-white border-nex-border-bright'
-            : 'bg-nex-elevated text-nex-dim border-nex-border-light',
+            ? 'bg-nexdev-active text-white border-nexdev-border-bright'
+            : 'bg-nexdev-elevated text-nexdev-dim border-nexdev-border-light',
       ].join(' ')}>
         {icon}
       </span>
@@ -361,7 +361,7 @@ function CoordRow({
               <button
                 type="button"
                 onClick={onClearPending}
-                className="text-[12px] text-nex-muted hover:text-nex-danger inline-flex items-center gap-0.5"
+                className="text-[12px] text-nexdev-muted hover:text-nexdev-danger inline-flex items-center gap-0.5"
                 title={ui.coord_discard_title}
               >
                 <FiX className="w-3 h-3" /> {ui.coord_discard}
@@ -370,7 +370,7 @@ function CoordRow({
           )}
         </div>
         <div className={`font-mono text-[13px] tabular-nums truncate ${
-          hasPending ? 'text-white' : has ? 'text-nex-subtle' : 'text-nex-dim italic'
+          hasPending ? 'text-white' : has ? 'text-nexdev-subtle' : 'text-nexdev-dim italic'
         }`}>
           {fmtCoords(pending ?? saved) ?? ui.coord_not_set}
         </div>
@@ -380,7 +380,7 @@ function CoordRow({
         type="button"
         onClick={onTeleport}
         disabled={!has && !hasPending}
-        className="w-9 h-9 rounded-nex border border-nex-border-light bg-nex-elevated hover:bg-nex-active flex items-center justify-center text-nex-subtle hover:text-white transition-colors shrink-0 disabled:opacity-30 disabled:pointer-events-none"
+        className="w-9 h-9 rounded-nexdev border border-nexdev-border-light bg-nexdev-elevated hover:bg-nexdev-active flex items-center justify-center text-nexdev-subtle hover:text-white transition-colors shrink-0 disabled:opacity-30 disabled:pointer-events-none"
         title={hasPending ? ui.coord_tp_pending : ui.coord_tp_saved}
       >
         <FiNavigation className="w-3.5 h-3.5" />
@@ -391,10 +391,10 @@ function CoordRow({
         onClick={onPick}
         disabled={picking || disabled}
         className={[
-          'shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-nex text-[13px] font-medium border transition-colors',
+          'shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-nexdev text-[13px] font-medium border transition-colors',
           picking
             ? 'bg-white text-accent-fg border-white animate-pulse'
-            : 'bg-nex-elevated hover:bg-nex-active text-nex-text hover:text-white border-nex-border-light disabled:opacity-30 disabled:cursor-not-allowed',
+            : 'bg-nexdev-elevated hover:bg-nexdev-active text-nexdev-text hover:text-white border-nexdev-border-light disabled:opacity-30 disabled:cursor-not-allowed',
         ].join(' ')}
         title={ui.btn_pick_title}
       >

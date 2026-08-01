@@ -125,12 +125,12 @@ export function Dropdown({ value, options, onChange, placeholder }: {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((s) => !s)}
-        className="nex-input flex justify-between items-center cursor-pointer text-left"
+        className="nexdev-input flex justify-between items-center cursor-pointer text-left"
       >
-        <span className={`truncate ${selected ? 'text-white' : 'text-nex-dim'}`}>
+        <span className={`truncate ${selected ? 'text-white' : 'text-nexdev-dim'}`}>
           {selected?.label ?? placeholder ?? 'Select…'}
         </span>
-        <FiChevronDown className={`w-4 h-4 text-nex-muted shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <FiChevronDown className={`w-4 h-4 text-nexdev-muted shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {createPortal(
@@ -143,7 +143,7 @@ export function Dropdown({ value, options, onChange, placeholder }: {
               exit={{ opacity: 0, y: openUpward ? 4 : -4, scale: 0.98 }}
               transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
               style={menuStyle}
-              className="overflow-y-auto bg-[#25262b] border border-[#373a40] rounded-nex shadow-modal"
+              className="overflow-y-auto bg-[#25262b] border border-[#373a40] rounded-nexdev shadow-modal"
             >
               {options.map((opt) => (
                 <button
@@ -151,7 +151,7 @@ export function Dropdown({ value, options, onChange, placeholder }: {
                   key={opt.value}
                   onClick={() => { onChange(opt.value); setOpen(false); }}
                   className={`w-full flex items-center gap-2 px-3.5 py-2.5 text-[15px] font-medium text-left transition-colors ${
-                    opt.value === value ? 'bg-[#2c2e33] text-white' : 'text-nex-subtle hover:bg-[#2c2e33] hover:text-white'
+                    opt.value === value ? 'bg-[#2c2e33] text-white' : 'text-nexdev-subtle hover:bg-[#2c2e33] hover:text-white'
                   }`}
                 >
                   {opt.value === value ? <FiCheck className="w-4 h-4 shrink-0" /> : <span className="w-4 shrink-0" />}

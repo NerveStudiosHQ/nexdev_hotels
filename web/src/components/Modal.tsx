@@ -39,17 +39,17 @@ export function Modal({ title, subtitle, onClose, children, width = 480 }: Props
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.1, ease: 'easeIn' } }}
         transition={{ type: 'spring', stiffness: 560, damping: 34, mass: 0.7 }}
-        className="relative nex-glass rounded-nex-lg overflow-hidden max-h-[calc(90vh/var(--ui-scale))] flex flex-col"
+        className="relative nexdev-glass rounded-nexdev-lg overflow-hidden max-h-[calc(90vh/var(--ui-scale))] flex flex-col"
         style={{ width }}
       >
-        <header className="px-5 py-4 border-b border-nex-border bg-nex-bg flex items-center justify-between gap-3 shrink-0">
+        <header className="px-5 py-4 border-b border-nexdev-border bg-nexdev-bg flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-[19px] font-bold text-white leading-tight truncate">{title}</h3>
-            {subtitle && <p className="text-[13px] text-nex-muted mt-1 font-medium">{subtitle}</p>}
+            {subtitle && <p className="text-[13px] text-nexdev-muted mt-1 font-medium">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
-            className="w-11 h-11 rounded-nex border border-nex-border-light bg-nex-card hover:bg-nex-hover hover:border-nex-border-bright flex items-center justify-center text-nex-subtle hover:text-white transition-colors shrink-0"
+            className="w-11 h-11 rounded-nexdev border border-nexdev-border-light bg-nexdev-card hover:bg-nexdev-hover hover:border-nexdev-border-bright flex items-center justify-center text-nexdev-subtle hover:text-white transition-colors shrink-0"
           >
             <FiX className="w-4 h-4" />
           </button>
